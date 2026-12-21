@@ -36,10 +36,12 @@
           "sleep": "Seconds between transmissions",
           "scan_interval": "Cloud status interval (seconds, at least 5)",
           "local_ip": "Hub IPv4 address (empty for automatic discovery)",
-          "actuator_covers": "Show actuators (type 3) as covers"
+          "actuator_covers": "Show actuators (type 3) as covers",
+          "inverted_actuators": "Actuators with reversed direction"
         },
         "data_description": {
-          "actuator_covers": "Expose actuator modules for roller shutters, screens, curtains and awnings as covers with open, close and stop, instead of on/off lights. The existing actuator lights are removed. The position is not known."
+          "actuator_covers": "Expose actuator modules for roller shutters, screens, curtains and awnings as covers with open, close and stop, instead of on/off lights. The existing actuator lights are removed. The position is not known.",
+          "inverted_actuators": "Swap open and close for the selected actuators. Only used when actuators are shown as covers."
         }
       }
     },

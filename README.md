@@ -39,6 +39,7 @@ By default, type-3 actuator modules appear as on/off lights. Enable **Show actua
 
 - The hub only reports "actuator", not what the module drives. Choose the kind in the entity settings under **Show as**: shutter (roller shutter), awning, shade (screen or roller blind), curtain or blind.
 - The modules send RF commands without feedback. The position and the open or closed state are unknown, so the cover always offers both open and close.
+- If a cover moves the wrong way, select it under **Actuators with reversed direction** in the options. This list appears once the integration has loaded the hub's devices.
 - Stop repeats the last open or close command, which stops a moving module. Each cover command is transmitted once, whatever the **Transmissions per command** option says, because a repeated command could stop the movement.
 - Enabling the option removes the actuator lights, and disabling it removes the covers. Entity IDs, names and automations that refer to the removed entities must be updated.
 
@@ -67,6 +68,7 @@ Open the integration's **Configure** menu.
 | Transmissions per command | 1 | Repeat the same command up to 5 times for RF reception |
 | Seconds between transmissions | 3 | Delay between repeated transmissions |
 | Show actuators (type 3) as covers | Off | Control actuator modules as covers instead of lights |
+| Actuators with reversed direction | None | Swap open and close for the selected covers |
 
 These repetitions are not delivery confirmation. Repeating a gong command can ring the gong more than once.
 

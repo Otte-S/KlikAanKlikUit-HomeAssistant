@@ -106,3 +106,34 @@ async def test_options_flow_defaults_to_lights_and_stores_the_choice(hass):
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["actuator_covers"] is True
+
+
+async def test_inverted_actuator_swaps_open_and_close(hass, mock_client):
+    await setup(hass, mock_client, {"actuator_covers": True, "inverted_actuators": ["8"]})
+    await call(hass, "open_cover")
+    assert mock_client.async_send.call_args.args[:4] == (8, 0, 0, 1)
+    await call(hass, "close_cover")
+    assert mock_client.async_send.call_args.args[:4] == (8, 0, 1, 1)
+    await call(hass, "stop_cover")
+    assert mock_client.async_send.call_args.args[:4] == (8, 0, 1, 1)
+
+
+async def test_options_flow_lists_only_actuators_for_inversion(hass, mock_client):
+    entry = await setup(hass, mock_client, {"actuator_covers": True})
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    field = next(key for key in flow["data_schema"].schema if key == "inverted_actuators")
+    assert flow["data_schema"].schema[field].options == {"8": "Shutter"}
+    assert field.default() == []
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "tries": 1,
+            "sleep": 3,
+            "scan_interval": 30,
+            "local_ip": "",
+            "actuator_covers": True,
+            "inverted_actuators": ["8"],
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["inverted_actuators"] == ["8"]

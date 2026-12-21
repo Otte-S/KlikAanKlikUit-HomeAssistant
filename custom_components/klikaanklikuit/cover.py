@@ -45,6 +45,10 @@ class Ics2000Cover(IcsEntity, CoverEntity):
     def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
         super().__init__(coordinator, device, COVER_SUFFIX)
         self._last_value: int | None = None
+        if str(device.id) in coordinator.inverted_actuators:
+            self._open_value, self._close_value = ACTUATOR_CLOSE_VALUE, ACTUATOR_OPEN_VALUE
+        else:
+            self._open_value, self._close_value = ACTUATOR_OPEN_VALUE, ACTUATOR_CLOSE_VALUE
 
     @property
     def available(self) -> bool:
@@ -55,12 +59,12 @@ class Ics2000Cover(IcsEntity, CoverEntity):
         await self.coordinator.async_command(self.device, ACTUATOR_FUNCTION, value, tries=1)
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self._async_send(ACTUATOR_OPEN_VALUE)
-        self._last_value = ACTUATOR_OPEN_VALUE
+        await self._async_send(self._open_value)
+        self._last_value = self._open_value
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self._async_send(ACTUATOR_CLOSE_VALUE)
-        self._last_value = ACTUATOR_CLOSE_VALUE
+        await self._async_send(self._close_value)
+        self._last_value = self._close_value
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         if ACTUATOR_STOP_VALUE is not None:

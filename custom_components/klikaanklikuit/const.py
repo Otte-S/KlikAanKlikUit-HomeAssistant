@@ -5,6 +5,7 @@ CONF_SLEEP = "sleep"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_LOCAL_IP = "local_ip"
 CONF_ACTUATOR_COVERS = "actuator_covers"
+CONF_INVERTED_ACTUATORS = "inverted_actuators"
 
 DEFAULT_TRIES = 1
 DEFAULT_SLEEP = 3
