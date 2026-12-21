@@ -18,6 +18,7 @@ from .const import (
     DEFAULT_TRIES,
     DOMAIN,
 )
+from .device_classifier import classify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +38,10 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         self.hub_identifier = (DOMAIN, entry.entry_id)
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
+
+    def classify(self, device: IcsDevice) -> str | None:
+        """Classify a device, applying the options that change its category."""
+        return classify(device)
 
     async def _async_update_data(self) -> dict[int, list]:
         try:
