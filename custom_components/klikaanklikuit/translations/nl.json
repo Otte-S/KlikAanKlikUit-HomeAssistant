@@ -35,7 +35,13 @@
           "tries": "Verzendingen per commando",
           "sleep": "Seconden tussen verzendingen",
           "scan_interval": "Cloudstatus ophalen om de hoeveel seconden (minimaal 5)",
-          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)"
+          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)",
+          "actuator_covers": "Actuators (type 3) als covers tonen",
+          "inverted_actuators": "Actuators met omgekeerde richting"
+        },
+        "data_description": {
+          "actuator_covers": "Toon actuatormodules voor rolluiken, screens, gordijnen en zonneschermen als cover met openen, sluiten en stoppen, in plaats van als aan/uit-lamp. De bestaande actuatorlampen worden verwijderd. De positie is niet bekend.",
+          "inverted_actuators": "Wissel openen en sluiten om voor de geselecteerde actuators. Wordt alleen gebruikt als actuators als cover worden getoond."
         }
       }
     },

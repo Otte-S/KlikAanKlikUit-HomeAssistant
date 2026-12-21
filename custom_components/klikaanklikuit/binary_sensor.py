@@ -7,7 +7,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import IcsConfigEntry
 from .api import IcsDevice
 from .coordinator import Ics2000Coordinator
-from .device_classifier import CATEGORY_INPUT, classify
+from .device_classifier import CATEGORY_INPUT
 from .entity import IcsEntity
 
 
@@ -18,7 +18,7 @@ async def async_setup_entry(
     async_add_entities(
         Ics2000BinarySensor(coordinator, device)
         for device in coordinator.client.devices
-        if classify(device) == CATEGORY_INPUT
+        if coordinator.classify(device) == CATEGORY_INPUT
     )
 
 

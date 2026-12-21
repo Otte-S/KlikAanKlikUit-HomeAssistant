@@ -7,16 +7,20 @@ CATEGORY_DIMMER = "dimmer"
 CATEGORY_TEMP_HUMIDITY = "temp_humidity"
 CATEGORY_GONG = "gong"
 CATEGORY_INPUT = "input"
+CATEGORY_COVER = "cover"
 
 LIGHT_TYPES = {1, 3, 12, 33, 41}
 DIMMER_TYPES = {2, 24, 34, 35, 36, 40}
 TEMP_HUMIDITY_TYPES = {46}
 GONG_TYPES = {13}
 INPUT_TYPES = {21, 25, 26, 28}
+ACTUATOR_TYPES = {3}
 ZIGBEE_TYPES = {33, 34, 35, 36, 40, 41}
 
 
-def classify(device: IcsDevice) -> str | None:
+def classify(device: IcsDevice, actuator_covers: bool = False) -> str | None:
+    if actuator_covers and device.device_type in ACTUATOR_TYPES:
+        return CATEGORY_COVER
     for category, types in (
         (CATEGORY_DIMMER, DIMMER_TYPES),
         (CATEGORY_TEMP_HUMIDITY, TEMP_HUMIDITY_TYPES),

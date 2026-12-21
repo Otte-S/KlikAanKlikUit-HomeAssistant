@@ -6,19 +6,24 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_EMAIL, CONF_MAC, CONF_PASSWORD
 from homeassistant.core import callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import IcsAuthError, IcsClient, IcsError, normalize_ip, normalize_mac
 from .const import (
+    CONF_ACTUATOR_COVERS,
+    CONF_INVERTED_ACTUATORS,
     CONF_LOCAL_IP,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
     CONF_TRIES,
+    DEFAULT_ACTUATOR_COVERS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
     DOMAIN,
 )
+from .device_classifier import ACTUATOR_TYPES
 
 USER_SCHEMA = vol.Schema(
     {
@@ -128,6 +133,34 @@ class Ics2000OptionsFlow(OptionsFlow):
                         CONF_LOCAL_IP, self.config_entry.data.get(CONF_LOCAL_IP, "")
                     ),
                 ): str,
+                vol.Optional(
+                    CONF_ACTUATOR_COVERS,
+                    default=options.get(CONF_ACTUATOR_COVERS, DEFAULT_ACTUATOR_COVERS),
+                ): bool,
             }
         )
+        if actuators := self._actuators():
+            schema = schema.extend(
+                {
+                    vol.Optional(
+                        CONF_INVERTED_ACTUATORS,
+                        default=[
+                            device_id
+                            for device_id in options.get(CONF_INVERTED_ACTUATORS, [])
+                            if device_id in actuators
+                        ],
+                    ): cv.multi_select(actuators),
+                }
+            )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    def _actuators(self) -> dict[str, str]:
+        """Return the hub's actuators by device ID, if the integration is loaded."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None:
+            return {}
+        return {
+            str(device.id): device.name
+            for device in coordinator.client.devices
+            if device.device_type in ACTUATOR_TYPES
+        }

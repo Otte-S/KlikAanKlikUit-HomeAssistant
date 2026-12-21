@@ -14,7 +14,6 @@ from .coordinator import Ics2000Coordinator
 from .device_classifier import (
     CATEGORY_DIMMER,
     CATEGORY_LIGHT,
-    classify,
     dim_function,
     max_brightness,
     power_function,
@@ -29,7 +28,7 @@ async def async_setup_entry(
     async_add_entities(
         Ics2000Light(coordinator, device)
         for device in coordinator.client.devices
-        if classify(device) in (CATEGORY_LIGHT, CATEGORY_DIMMER)
+        if coordinator.classify(device) in (CATEGORY_LIGHT, CATEGORY_DIMMER)
     )
 
 
@@ -38,7 +37,7 @@ class Ics2000Light(IcsEntity, LightEntity):
 
     def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
         super().__init__(coordinator, device)
-        self._dimmer = classify(device) == CATEGORY_DIMMER
+        self._dimmer = coordinator.classify(device) == CATEGORY_DIMMER
         self._attr_color_mode = ColorMode.BRIGHTNESS if self._dimmer else ColorMode.ONOFF
         self._attr_supported_color_modes = {self._attr_color_mode}
         self._optimistic_on: bool | None = None
