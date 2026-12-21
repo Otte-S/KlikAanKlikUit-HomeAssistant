@@ -10,14 +10,17 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import IcsAuthError, IcsClient, IcsDevice, IcsError
 from .const import (
+    CONF_DETECTORS,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
     CONF_TRIES,
+    DEFAULT_DETECTORS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
     DOMAIN,
 )
+from .device_classifier import classify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +40,11 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         self.hub_identifier = (DOMAIN, entry.entry_id)
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
+        self.detectors = entry.options.get(CONF_DETECTORS, DEFAULT_DETECTORS)
+
+    def classify(self, device: IcsDevice) -> str | None:
+        """Classify a device, applying the options that change its category."""
+        return classify(device, detectors=self.detectors)
 
     async def _async_update_data(self) -> dict[int, list]:
         try:

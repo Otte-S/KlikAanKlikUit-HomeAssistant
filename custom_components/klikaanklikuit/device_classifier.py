@@ -7,16 +7,22 @@ CATEGORY_DIMMER = "dimmer"
 CATEGORY_TEMP_HUMIDITY = "temp_humidity"
 CATEGORY_GONG = "gong"
 CATEGORY_INPUT = "input"
+CATEGORY_DETECTOR = "detector"
 
 LIGHT_TYPES = {1, 3, 12, 33, 41}
 DIMMER_TYPES = {2, 24, 34, 35, 36, 40}
 TEMP_HUMIDITY_TYPES = {46}
 GONG_TYPES = {13}
 INPUT_TYPES = {21, 25, 26, 28}
+SMOKE_DETECTOR_TYPES = {43}
+CO_DETECTOR_TYPES = {47}
+DETECTOR_TYPES = SMOKE_DETECTOR_TYPES | CO_DETECTOR_TYPES
 ZIGBEE_TYPES = {33, 34, 35, 36, 40, 41}
 
 
-def classify(device: IcsDevice) -> str | None:
+def classify(device: IcsDevice, *, detectors: bool = False) -> str | None:
+    if detectors and device.device_type in DETECTOR_TYPES:
+        return CATEGORY_DETECTOR
     for category, types in (
         (CATEGORY_DIMMER, DIMMER_TYPES),
         (CATEGORY_TEMP_HUMIDITY, TEMP_HUMIDITY_TYPES),

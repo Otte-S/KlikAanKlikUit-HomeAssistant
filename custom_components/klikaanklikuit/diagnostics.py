@@ -6,7 +6,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.redact import async_redact_data
 
 from . import IcsConfigEntry
-from .device_classifier import classify
 
 TO_REDACT = {"password", "email", "mac", "local_ip", "name"}
 
@@ -26,7 +25,7 @@ async def async_get_config_entry_diagnostics(
                     "id": device.id,
                     "name": device.name,
                     "device_type": device.device_type,
-                    "category": classify(device),
+                    "category": coordinator.classify(device),
                     "status": (coordinator.data or {}).get(device.id),
                 }
                 for device in coordinator.client.devices

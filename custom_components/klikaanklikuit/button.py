@@ -5,7 +5,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import IcsConfigEntry
-from .device_classifier import CATEGORY_GONG, classify
+from .device_classifier import CATEGORY_GONG
 from .entity import IcsEntity
 
 
@@ -16,7 +16,7 @@ async def async_setup_entry(
     async_add_entities(
         Ics2000GongButton(coordinator, device, "-gong")
         for device in coordinator.client.devices
-        if classify(device) == CATEGORY_GONG
+        if coordinator.classify(device) == CATEGORY_GONG
     )
 
 
