@@ -13,7 +13,6 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import IcsAuthError, IcsClient, IcsError, normalize_mac
 from .const import CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
 from .coordinator import Ics2000Coordinator
-from .device_classifier import classify
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.LIGHT, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
@@ -50,7 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool:
         name="KlikAanKlikUit hub",
     )
     for device in client.devices:
-        if classify(device) is None:
+        if coordinator.classify(device) is None:
             _LOGGER.warning(
                 "Unsupported ICS-2000 device type %s (device %s); see diagnostics",
                 device.device_type,

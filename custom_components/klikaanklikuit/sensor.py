@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import IcsConfigEntry
 from .api import IcsDevice
 from .coordinator import Ics2000Coordinator
-from .device_classifier import CATEGORY_TEMP_HUMIDITY, classify
+from .device_classifier import CATEGORY_TEMP_HUMIDITY
 from .entity import IcsEntity
 
 
@@ -19,7 +19,7 @@ async def async_setup_entry(
     async_add_entities(
         Ics2000Sensor(coordinator, device, kind)
         for device in coordinator.client.devices
-        if classify(device) == CATEGORY_TEMP_HUMIDITY
+        if coordinator.classify(device) == CATEGORY_TEMP_HUMIDITY
         for kind in ("temperature", "humidity")
     )
 
