@@ -13,9 +13,16 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import IcsAuthError, IcsClient, IcsError, normalize_mac
 from .const import CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
 from .coordinator import Ics2000Coordinator
+from .device_classifier import ACTUATOR_TYPES
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.LIGHT, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS = [
+    Platform.LIGHT,
+    Platform.COVER,
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+]
 type IcsConfigEntry = ConfigEntry[Ics2000Coordinator]
 
 
@@ -55,9 +62,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool:
                 device.device_type,
                 device.id,
             )
+    _async_remove_replaced_actuator_entities(hass, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_update_options))
     return True
+
+
+def _async_remove_replaced_actuator_entities(
+    hass: HomeAssistant, coordinator: Ics2000Coordinator
+) -> None:
+    """Remove the light or cover entity that an actuator no longer provides."""
+    if coordinator.actuator_covers:
+        platform, suffix = Platform.LIGHT, ""
+    else:
+        platform, suffix = Platform.COVER, "-cover"
+    registry = er.async_get(hass)
+    for device in coordinator.client.devices:
+        if device.device_type not in ACTUATOR_TYPES:
+            continue
+        unique_id = f"klikaanklikuit-{coordinator.client.mac}-{device.id}{suffix}"
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
+            registry.async_remove(entity_id)
 
 
 async def async_update_options(hass: HomeAssistant, entry: IcsConfigEntry) -> None:

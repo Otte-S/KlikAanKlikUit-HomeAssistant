@@ -22,6 +22,7 @@ The hub and its supported devices appear automatically. Devices added or removed
 | Device | Home Assistant entity | Support |
 | --- | --- | --- |
 | Classic switches and lights | Light | On/off |
+| Actuators for roller shutters, screens, curtains and awnings, type 3 | Light, or cover when enabled | On/off, or open, close and stop |
 | Classic dimmers, types 2 and 24 | Light | On/off and 15 brightness steps |
 | Zigbee switches, types 33 and 41 | Light | On/off |
 | Zigbee dimmers and lights, types 34, 35, 36 and 40 | Light | On/off and brightness |
@@ -30,7 +31,16 @@ The hub and its supported devices appear automatically. Devices added or removed
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
 
-Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
+Color, color temperature, cover positions and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
+
+### Actuators as covers
+
+By default, type-3 actuator modules appear as on/off lights. Enable **Show actuators (type 3) as covers** in the options to control them as covers with open, close and stop.
+
+- The hub only reports "actuator", not what the module drives. Choose the kind in the entity settings under **Show as**: shutter (roller shutter), awning, shade (screen or roller blind), curtain or blind.
+- The modules send RF commands without feedback. The position and the open or closed state are unknown, so the cover always offers both open and close.
+- Stop repeats the last open or close command, which stops a moving module. Each cover command is transmitted once, whatever the **Transmissions per command** option says, because a repeated command could stop the movement.
+- Enabling the option removes the actuator lights, and disabling it removes the covers. Entity IDs, names and automations that refer to the removed entities must be updated.
 
 ### Doorbells and remote controls
 
@@ -56,6 +66,7 @@ Open the integration's **Configure** menu.
 | Hub IPv4 address | Automatic | Leave empty to discover the hub on the local network |
 | Transmissions per command | 1 | Repeat the same command up to 5 times for RF reception |
 | Seconds between transmissions | 3 | Delay between repeated transmissions |
+| Show actuators (type 3) as covers | Off | Control actuator modules as covers instead of lights |
 
 These repetitions are not delivery confirmation. Repeating a gong command can ring the gong more than once.
 

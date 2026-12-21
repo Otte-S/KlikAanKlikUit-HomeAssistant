@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add an option to expose type-3 actuators (roller shutters, screens, curtains and awnings) as covers with open, close and stop. Off by default; when enabled, the actuator lights are replaced.
+
 ## 3.0.1
 
 - Update the installation instructions for the HACS catalog.

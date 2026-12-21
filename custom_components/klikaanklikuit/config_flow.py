@@ -10,10 +10,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import IcsAuthError, IcsClient, IcsError, normalize_ip, normalize_mac
 from .const import (
+    CONF_ACTUATOR_COVERS,
     CONF_LOCAL_IP,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
     CONF_TRIES,
+    DEFAULT_ACTUATOR_COVERS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
@@ -128,6 +130,10 @@ class Ics2000OptionsFlow(OptionsFlow):
                         CONF_LOCAL_IP, self.config_entry.data.get(CONF_LOCAL_IP, "")
                     ),
                 ): str,
+                vol.Optional(
+                    CONF_ACTUATOR_COVERS,
+                    default=options.get(CONF_ACTUATOR_COVERS, DEFAULT_ACTUATOR_COVERS),
+                ): bool,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

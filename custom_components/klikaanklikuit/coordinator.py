@@ -10,9 +10,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import IcsAuthError, IcsClient, IcsDevice, IcsError
 from .const import (
+    CONF_ACTUATOR_COVERS,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
     CONF_TRIES,
+    DEFAULT_ACTUATOR_COVERS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
@@ -38,10 +40,11 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         self.hub_identifier = (DOMAIN, entry.entry_id)
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
+        self.actuator_covers = entry.options.get(CONF_ACTUATOR_COVERS, DEFAULT_ACTUATOR_COVERS)
 
     def classify(self, device: IcsDevice) -> str | None:
         """Classify a device, applying the options that change its category."""
-        return classify(device)
+        return classify(device, self.actuator_covers)
 
     async def _async_update_data(self) -> dict[int, list]:
         try:
@@ -51,9 +54,13 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         except IcsError as err:
             raise UpdateFailed(str(err)) from err
 
-    async def async_command(self, device: IcsDevice, function: int, value: int) -> None:
+    async def async_command(
+        self, device: IcsDevice, function: int, value: int, tries: int | None = None
+    ) -> None:
         try:
-            await self.client.async_send(device.id, function, value, self.tries, self.delay)
+            await self.client.async_send(
+                device.id, function, value, self.tries if tries is None else tries, self.delay
+            )
         except IcsAuthError as err:
             raise ConfigEntryAuthFailed("Account credentials rejected") from err
         except IcsError as err:
