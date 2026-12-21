@@ -35,7 +35,11 @@
           "tries": "Transmissions per command",
           "sleep": "Seconds between transmissions",
           "scan_interval": "Cloud status interval (seconds, at least 5)",
-          "local_ip": "Hub IPv4 address (empty for automatic discovery)"
+          "local_ip": "Hub IPv4 address (empty for automatic discovery)",
+          "detectors": "Show smoke and carbon monoxide detectors"
+        },
+        "data_description": {
+          "detectors": "Add an alarm and a battery sensor for Zigbee smoke detectors (type 43) and carbon monoxide detectors (type 47). The state comes from cloud polling and can be delayed: this is a secondary notification, not a replacement for the detector's own alarm."
         }
       }
     },

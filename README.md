@@ -29,8 +29,16 @@ The hub and its supported devices appear automatically. Devices added or removed
 | Temperature and humidity, type 46 | Two sensors | Temperature and relative humidity |
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
+| Zigbee smoke detector, type 43, when enabled | Binary sensor and battery sensor | Last cloud alarm state and battery level |
+| Zigbee carbon monoxide detector, type 47, when enabled | Binary sensor and battery sensor | Last cloud alarm state and battery level |
 
 Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
+
+### Smoke and carbon monoxide detectors
+
+Enable **Show smoke and carbon monoxide detectors** in the options to add, per detector, an alarm binary sensor (device class smoke or carbon monoxide) and a diagnostic battery sensor.
+
+The alarm state comes from cloud polling, so it can arrive up to one polling interval late, or not at all during a cloud outage. Use it as a secondary notification only. It does not replace the detector's own alarm, and it is not a certified alarm system.
 
 ### Doorbells and remote controls
 
@@ -56,6 +64,7 @@ Open the integration's **Configure** menu.
 | Hub IPv4 address | Automatic | Leave empty to discover the hub on the local network |
 | Transmissions per command | 1 | Repeat the same command up to 5 times for RF reception |
 | Seconds between transmissions | 3 | Delay between repeated transmissions |
+| Show smoke and carbon monoxide detectors | Off | Add alarm and battery sensors for types 43 and 47 |
 
 These repetitions are not delivery confirmation. Repeating a gong command can ring the gong more than once.
 

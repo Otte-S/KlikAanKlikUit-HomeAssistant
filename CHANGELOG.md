@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add an option to expose Zigbee smoke detectors (type 43) and carbon monoxide detectors (type 47) as alarm binary sensors with a battery sensor. Off by default.
+
 ## 3.0.1
 
 - Update the installation instructions for the HACS catalog.

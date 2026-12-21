@@ -35,7 +35,11 @@
           "tries": "Verzendingen per commando",
           "sleep": "Seconden tussen verzendingen",
           "scan_interval": "Cloudstatus ophalen om de hoeveel seconden (minimaal 5)",
-          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)"
+          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)",
+          "detectors": "Rook- en koolmonoxidemelders tonen"
+        },
+        "data_description": {
+          "detectors": "Voeg een alarm- en batterijsensor toe voor Zigbee-rookmelders (type 43) en koolmonoxidemelders (type 47). De status komt via de cloud en kan vertraagd zijn: dit is een extra melding, geen vervanging van het alarm van de melder zelf."
         }
       }
     },
