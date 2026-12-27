@@ -50,6 +50,27 @@
       },
       "humidity": {
         "name": "Humidity"
+      },
+      "p1_energy_consumed_high_tariff": {
+        "name": "Energy consumed (high tariff)"
+      },
+      "p1_energy_consumed_low_tariff": {
+        "name": "Energy consumed (low tariff)"
+      },
+      "p1_energy_produced_high_tariff": {
+        "name": "Energy produced (high tariff)"
+      },
+      "p1_energy_produced_low_tariff": {
+        "name": "Energy produced (low tariff)"
+      },
+      "p1_power_consumption": {
+        "name": "Power consumption"
+      },
+      "p1_power_production": {
+        "name": "Power production"
+      },
+      "alarm_state": {
+        "name": "Alarm state"
       }
     }
   }

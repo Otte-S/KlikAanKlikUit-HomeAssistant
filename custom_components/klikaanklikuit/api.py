@@ -164,13 +164,16 @@ class IcsClient:
             for record in result:
                 data = decrypt_json(record["data"], self._key)
                 module = data.get("module", {})
-                if "info" not in module:
+                device_type = int(module.get("device", -1))
+                # Energy and alarm modules can omit the usual info block but
+                # still expose readable function status through entity.php.
+                if "info" not in module and device_type not in (238, 240):
                     continue
                 devices.append(
                     IcsDevice(
                         int(module["id"]),
                         str(module["name"]),
-                        int(module["device"]),
+                        device_type,
                     )
                 )
         except (KeyError, TypeError, ValueError) as err:

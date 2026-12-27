@@ -1,27 +1,56 @@
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import PERCENTAGE, UnitOfTemperature
+from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import IcsConfigEntry
 from .api import IcsDevice
 from .coordinator import Ics2000Coordinator
-from .device_classifier import CATEGORY_TEMP_HUMIDITY, classify
+from .device_classifier import (
+    CATEGORY_ALARM,
+    CATEGORY_P1,
+    CATEGORY_TEMP_HUMIDITY,
+    classify,
+)
 from .entity import IcsEntity
+
+P1_FIELDS = {
+    "energy_consumed_high_tariff": (0, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_consumed_low_tariff": (1, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_produced_high_tariff": (2, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_produced_low_tariff": (3, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "power_consumption": (4, 1, SensorDeviceClass.POWER, UnitOfPower.WATT),
+    "power_production": (5, 1, SensorDeviceClass.POWER, UnitOfPower.WATT),
+}
+
+ALARM_STATES = {
+    1: "disarmed",
+    2: "arming_sensor_check",
+    3: "walkout_time",
+    4: "armed",
+    5: "alarm_triggered",
+}
+ALARM_INFERRED_CODES = {4, 5}
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        Ics2000Sensor(coordinator, device, kind)
-        for device in coordinator.client.devices
-        if classify(device) == CATEGORY_TEMP_HUMIDITY
-        for kind in ("temperature", "humidity")
-    )
+    entities: list[SensorEntity] = []
+    for device in coordinator.client.devices:
+        category = classify(device)
+        if category == CATEGORY_TEMP_HUMIDITY:
+            entities.extend(
+                Ics2000Sensor(coordinator, device, kind) for kind in ("temperature", "humidity")
+            )
+        elif category == CATEGORY_P1:
+            entities.extend(Ics2000P1Sensor(coordinator, device, kind) for kind in P1_FIELDS)
+        elif category == CATEGORY_ALARM:
+            entities.append(Ics2000AlarmSensor(coordinator, device))
+    async_add_entities(entities)
 
 
 class Ics2000Sensor(IcsEntity, SensorEntity):
@@ -52,3 +81,64 @@ class Ics2000Sensor(IcsEntity, SensorEntity):
         if self._index == 11 and not 0 <= value <= 100:
             return None
         return value
+
+
+class Ics2000P1Sensor(IcsEntity, SensorEntity):
+    """P1 tariff counter or live power measurement."""
+
+    def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice, kind: str) -> None:
+        index, divisor, device_class, unit = P1_FIELDS[kind]
+        super().__init__(coordinator, device, f"-p1-{kind}")
+        self._index = index
+        self._divisor = divisor
+        self._attr_translation_key = f"p1_{kind}"
+        self._attr_device_class = device_class
+        self._attr_native_unit_of_measurement = unit
+        self._attr_state_class = (
+            SensorStateClass.TOTAL_INCREASING
+            if device_class == SensorDeviceClass.ENERGY
+            else SensorStateClass.MEASUREMENT
+        )
+        if device_class == SensorDeviceClass.ENERGY:
+            self._attr_suggested_display_precision = 3
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        if len(self.status) <= self._index or not isinstance(
+            self.status[self._index], (int, float)
+        ):
+            return None
+        return self.status[self._index] / self._divisor
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
+        return {"function_index": self._index}
+
+
+class Ics2000AlarmSensor(IcsEntity, SensorEntity):
+    """Read-only alarm mode sensor; it never sends commands."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [*ALARM_STATES.values(), "unknown"]
+
+    def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
+        super().__init__(coordinator, device, "-alarm-state")
+        self._attr_translation_key = "alarm_state"
+
+    @property
+    def native_value(self) -> str | None:
+        if not self.status or not isinstance(self.status[0], int):
+            return None
+        return ALARM_STATES.get(self.status[0], "unknown")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | bool | None]:
+        code = self.status[0] if self.status and isinstance(self.status[0], int) else None
+        return {
+            "state_code": code,
+            "inferred_mapping": code in ALARM_INFERRED_CODES if code is not None else False,
+        }

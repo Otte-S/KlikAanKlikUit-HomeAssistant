@@ -8,6 +8,8 @@ from . import IcsConfigEntry
 from .device_classifier import CATEGORY_GONG, classify
 from .entity import IcsEntity
 
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback

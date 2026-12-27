@@ -50,6 +50,27 @@
       },
       "humidity": {
         "name": "Luchtvochtigheid"
+      },
+      "p1_energy_consumed_high_tariff": {
+        "name": "Energieverbruik (hoog tarief)"
+      },
+      "p1_energy_consumed_low_tariff": {
+        "name": "Energieverbruik (laag tarief)"
+      },
+      "p1_energy_produced_high_tariff": {
+        "name": "Teruggeleverde energie (hoog tarief)"
+      },
+      "p1_energy_produced_low_tariff": {
+        "name": "Teruggeleverde energie (laag tarief)"
+      },
+      "p1_power_consumption": {
+        "name": "Vermogensverbruik"
+      },
+      "p1_power_production": {
+        "name": "Terugleververmogen"
+      },
+      "alarm_state": {
+        "name": "Alarmstatus"
       }
     }
   }

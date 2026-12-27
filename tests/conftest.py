@@ -1,6 +1,13 @@
 from unittest.mock import AsyncMock, patch
 
+import habluetooth.util
 import pytest
+from bluetooth_auto_recovery import recover_adapter
+
+# pytest-homeassistant-custom-component still patches this legacy alias, which
+# was removed from habluetooth in newer Home Assistant test environments.
+if not hasattr(habluetooth.util, "recover_adapter"):
+    habluetooth.util.recover_adapter = recover_adapter
 
 from custom_components.klikaanklikuit.api import IcsDevice
 
@@ -24,6 +31,8 @@ def mock_client():
             IcsDevice(5, "Doorbell", 21),
             IcsDevice(6, "Contact", 28),
             IcsDevice(7, "Unknown", 999),
+            IcsDevice(8, "P1 Module", 238),
+            IcsDevice(9, "Alarm Module", 240),
         ]
         client.async_login = AsyncMock()
         client.async_get_devices = AsyncMock(return_value=client.devices)
@@ -38,6 +47,8 @@ def mock_client():
                 4: [1],
                 5: [0],
                 6: [1],
+                8: [1139225, 1837881, 1640166, 644397, 698, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 4],
+                9: [3] + [0] * 16,
             }
         )
         client.async_send = AsyncMock()

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add P1 meter tariff counters and live power as sensor entities.
+- Include P1 and Alarm modules that omit the standard device info block.
+- Add a read-only alarm state sensor; codes 4 and 5 are explicitly provisional.
+
 ## 3.0.1
 
 - Update the installation instructions for the HACS catalog.

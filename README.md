@@ -17,6 +17,10 @@ and then download **KlikAanKlikUit**.
 
 The hub and its supported devices appear automatically. Devices added or removed in the Trust app are synchronized when you reload the integration.
 
+## Remove the integration
+
+In Home Assistant, go to **Settings > Devices & services**, open the KlikAanKlikUit integration, select the menu, and choose **Delete**. If it was installed through HACS, remove the integration from HACS as well, then restart Home Assistant. Review automations that reference its entities before deleting the config entry.
+
 ## Supported devices
 
 | Device | Home Assistant entity | Support |
@@ -27,8 +31,12 @@ The hub and its supported devices appear automatically. Devices added or removed
 | Zigbee dimmers and lights, types 34, 35, 36 and 40 | Light | On/off and brightness |
 | Gong, type 13 | Button | Send a chime command |
 | Temperature and humidity, type 46 | Two sensors | Temperature and relative humidity |
+| P1 meter, type 238 | Six sensors | Consumed/produced energy by tariff (kWh) and live consumption/production (W) |
+| Alarm module, type 240 | Read-only enum sensor | Observed state codes 1–3; codes 4–5 are inferred and unverified |
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
+
+The alarm sensor does not arm, disarm, or send commands. Codes 1 (disarmed), 2 (arming/sensor check), and 3 (walkout time) have been observed. Codes 4 (armed) and 5 (alarm triggered) are provisional interpretations and have not yet been observed. Do not rely on those inferred labels for security decisions.
 
 Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
 

@@ -7,7 +7,11 @@ CATEGORY_DIMMER = "dimmer"
 CATEGORY_TEMP_HUMIDITY = "temp_humidity"
 CATEGORY_GONG = "gong"
 CATEGORY_INPUT = "input"
+CATEGORY_P1 = "p1"
+CATEGORY_ALARM = "alarm"
 
+P1_TYPES = {238}
+ALARM_TYPES = {240}
 LIGHT_TYPES = {1, 3, 12, 33, 41}
 DIMMER_TYPES = {2, 24, 34, 35, 36, 40}
 TEMP_HUMIDITY_TYPES = {46}
@@ -22,6 +26,8 @@ def classify(device: IcsDevice) -> str | None:
         (CATEGORY_TEMP_HUMIDITY, TEMP_HUMIDITY_TYPES),
         (CATEGORY_GONG, GONG_TYPES),
         (CATEGORY_INPUT, INPUT_TYPES),
+        (CATEGORY_P1, P1_TYPES),
+        (CATEGORY_ALARM, ALARM_TYPES),
         (CATEGORY_LIGHT, LIGHT_TYPES),
     ):
         if device.device_type in types:

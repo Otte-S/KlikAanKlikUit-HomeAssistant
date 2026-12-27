@@ -32,14 +32,46 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 7
+    assert len(entities) == 14
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
     assert hass.states.get("binary_sensor.contact").state == "on"
+    alarm_state = next(entity for entity in entities if "-alarm-state" in entity.unique_id)
+    expected_p1_values = {
+        "energy_consumed_high_tariff": "1139.225",
+        "energy_consumed_low_tariff": "1837.881",
+        "energy_produced_high_tariff": "1640.166",
+        "energy_produced_low_tariff": "644.397",
+        "power_consumption": "698.0",
+        "power_production": "0.0",
+    }
+    for key, expected in expected_p1_values.items():
+        entity = next(entity for entity in entities if f"-p1-{key}" in entity.unique_id)
+        assert hass.states.get(entity.entity_id).state == expected
+    assert hass.states.get(alarm_state.entity_id).state == "walkout_time"
+    assert hass.states.get(alarm_state.entity_id).attributes["inferred_mapping"] is False
     doorbell = next(e for e in entities if e.entity_id == "binary_sensor.doorbell")
     assert doorbell.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     assert not any(e.entity_id.endswith("unknown") for e in entities)
+
+
+async def test_inferred_alarm_state_is_exposed_as_provisional(hass, mock_client):
+    entry = await setup(hass)
+    mock_client.async_get_statuses.return_value[9] = [4] + [0] * 16
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    alarm = next(
+        entity
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if "-alarm-state" in entity.unique_id
+    )
+    state = hass.states.get(alarm.entity_id)
+    assert state.state == "armed"
+    assert state.attributes["state_code"] == 4
+    assert state.attributes["inferred_mapping"] is True
 
 
 async def test_zigbee_dimming_uses_zigbee_functions_and_power_on(hass, mock_client):

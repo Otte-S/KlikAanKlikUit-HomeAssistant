@@ -95,6 +95,23 @@ async def test_inventory_keeps_numeric_types_and_unicode_names(aioclient_mock):
     assert devices == [IcsDevice(42, "Büro 🌡", 46), IcsDevice(43, "Unknown", 999)]
 
 
+async def test_inventory_keeps_p1_and_alarm_modules_without_info(aioclient_mock):
+    aioclient_mock.post(
+        BASE_URL + "/gateway.php",
+        json=[
+            {"data": encrypted({"module": {"id": 80, "name": "P1 Module", "device": 238}})},
+            {"data": encrypted({"module": {"id": 81, "name": "Alarm Module", "device": 240}})},
+            {"data": encrypted({"module": {"id": 82, "name": "Other", "device": 241}})},
+        ],
+    )
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        devices = await client.async_get_devices()
+
+    assert devices == [IcsDevice(80, "P1 Module", 238), IcsDevice(81, "Alarm Module", 240)]
+
+
 async def test_statuses_are_batched_and_match_ids_independent_of_response_order(aioclient_mock):
     aioclient_mock.post(
         BASE_URL + "/entity.php",
