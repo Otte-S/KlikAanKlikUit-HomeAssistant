@@ -47,7 +47,13 @@ rules:
   devices: done
   diagnostics: done
   discovery: done
-  discovery-update-info: todo
+  discovery-update-info:
+    status: exempt
+    comment: >
+      The integration has no Home Assistant discovery flow that can report an
+      updated address for an already-configured hub. Its UDP broadcast is only
+      a best-effort local IP lookup during setup after the user configures the
+      entry; it does not discover or update config entries.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
