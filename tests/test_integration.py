@@ -66,7 +66,7 @@ async def test_new_devices_are_added_without_reloading_integration(hass, mock_cl
     entry.runtime_data._last_device_refresh = 0
 
     await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     assert any(entity.unique_id == "klikaanklikuit-001122334455-10" for entity in entities)
