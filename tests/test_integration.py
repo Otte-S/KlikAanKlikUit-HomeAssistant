@@ -63,11 +63,6 @@ async def test_new_devices_are_added_without_reloading_integration(hass, mock_cl
     entry = await setup(hass)
     new_devices = [IcsDevice(10, "New lamp", 1), IcsDevice(11, "New P1", 238)]
     mock_client.async_get_devices.return_value = [*mock_client.devices, *new_devices]
-    mock_client.async_get_statuses.return_value = {
-        **mock_client.async_get_statuses.return_value,
-        10: [1],
-        11: [1000, 2000, 3000, 4000, 500, 600],
-    }
     entry.runtime_data._last_device_refresh = 0
 
     await entry.runtime_data.async_refresh()

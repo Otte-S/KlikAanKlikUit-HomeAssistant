@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -40,12 +41,32 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
         self._last_device_refresh = time.monotonic()
+        self._device_listeners: set[Callable[[], None]] = set()
+
+    @callback
+    def async_add_device_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Listen for device inventory changes."""
+        self._device_listeners.add(listener)
+
+        @callback
+        def remove_listener() -> None:
+            self._device_listeners.discard(listener)
+
+        return remove_listener
+
+    @callback
+    def _notify_device_listeners(self) -> None:
+        for listener in tuple(self._device_listeners):
+            listener()
 
     async def _async_update_data(self) -> dict[int, list]:
         try:
             if time.monotonic() - self._last_device_refresh >= DEVICE_REFRESH_INTERVAL:
+                previous_devices = self.client.devices
                 self.client.devices = await self.client.async_get_devices()
                 self._last_device_refresh = time.monotonic()
+                if self.client.devices != previous_devices:
+                    self._notify_device_listeners()
             return await self.client.async_get_statuses()
         except IcsAuthError as err:
             raise ConfigEntryAuthFailed("Account credentials rejected") from err

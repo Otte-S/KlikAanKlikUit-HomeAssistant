@@ -29,7 +29,7 @@ async def async_setup_entry(
             async_add_entities(entities)
 
     add_new_devices()
-    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
+    entry.async_on_unload(coordinator.async_add_device_listener(add_new_devices))
 
 
 class Ics2000BinarySensor(IcsEntity, BinarySensorEntity):
