@@ -1,3 +1,4 @@
+import time
 from unittest.mock import patch
 
 import pytest
@@ -13,6 +14,7 @@ from custom_components.klikaanklikuit import (
 )
 from custom_components.klikaanklikuit.api import IcsAuthError, IcsDevice, IcsError
 from custom_components.klikaanklikuit.const import DOMAIN
+from custom_components.klikaanklikuit.coordinator import DEVICE_REFRESH_INTERVAL
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
 DATA = {
@@ -63,7 +65,7 @@ async def test_new_devices_are_added_without_reloading_integration(hass, mock_cl
     entry = await setup(hass)
     new_devices = [IcsDevice(10, "New lamp", 1), IcsDevice(11, "New P1", 238)]
     mock_client.async_get_devices.return_value = [*mock_client.devices, *new_devices]
-    entry.runtime_data._last_device_refresh = 0
+    entry.runtime_data._last_device_refresh = time.monotonic() - DEVICE_REFRESH_INTERVAL - 1
 
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done(wait_background_tasks=True)
