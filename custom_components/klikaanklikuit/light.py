@@ -28,11 +28,24 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        Ics2000Light(coordinator, device)
-        for device in coordinator.client.devices
-        if classify(device) in (CATEGORY_LIGHT, CATEGORY_DIMMER)
-    )
+    known_device_ids: set[int] = set()
+
+    @callback
+    def add_new_devices() -> None:
+        entities = []
+        for device in coordinator.client.devices:
+            if device.id in known_device_ids or classify(device) not in (
+                CATEGORY_LIGHT,
+                CATEGORY_DIMMER,
+            ):
+                continue
+            known_device_ids.add(device.id)
+            entities.append(Ics2000Light(coordinator, device))
+        if entities:
+            async_add_entities(entities)
+
+    add_new_devices()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
 
 
 class Ics2000Light(IcsEntity, LightEntity):

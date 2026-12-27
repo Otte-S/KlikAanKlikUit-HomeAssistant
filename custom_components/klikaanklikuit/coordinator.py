@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
@@ -20,6 +21,7 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+DEVICE_REFRESH_INTERVAL = timedelta(minutes=15).total_seconds()
 
 
 class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
@@ -37,9 +39,13 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         self.hub_identifier = (DOMAIN, entry.entry_id)
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
+        self._last_device_refresh = time.monotonic()
 
     async def _async_update_data(self) -> dict[int, list]:
         try:
+            if time.monotonic() - self._last_device_refresh >= DEVICE_REFRESH_INTERVAL:
+                self.client.devices = await self.client.async_get_devices()
+                self._last_device_refresh = time.monotonic()
             return await self.client.async_get_statuses()
         except IcsAuthError as err:
             raise ConfigEntryAuthFailed("Account credentials rejected") from err

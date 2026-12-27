@@ -10,6 +10,14 @@
           "local_ip": "Hub IPv4 address (optional)"
         }
       },
+      "reconfigure": {
+        "title": "Reconfigure KlikAanKlikUit hub",
+        "data": {
+          "mac": "Hub MAC address",
+          "email": "Account email",
+          "password": "New account password (optional)"
+        }
+      },
       "reauth_confirm": {
         "title": "Update KlikAanKlikUit credentials",
         "data": {
@@ -25,6 +33,8 @@
     },
     "abort": {
       "already_configured": "This hub is already configured.",
+      "wrong_device": "The entered MAC address belongs to a different hub.",
+      "reconfigure_successful": "KlikAanKlikUit hub reconfigured.",
       "reauth_successful": "Credentials updated."
     }
   },

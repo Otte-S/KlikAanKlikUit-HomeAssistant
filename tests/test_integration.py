@@ -7,8 +7,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.klikaanklikuit import async_migrate_entry
-from custom_components.klikaanklikuit.api import IcsAuthError, IcsError
+from custom_components.klikaanklikuit import (
+    async_migrate_entry,
+    async_remove_config_entry_device,
+)
+from custom_components.klikaanklikuit.api import IcsAuthError, IcsDevice, IcsError
 from custom_components.klikaanklikuit.const import DOMAIN
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
@@ -54,6 +57,37 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     doorbell = next(e for e in entities if e.entity_id == "binary_sensor.doorbell")
     assert doorbell.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     assert not any(e.entity_id.endswith("unknown") for e in entities)
+
+
+async def test_new_devices_are_added_without_reloading_integration(hass, mock_client):
+    entry = await setup(hass)
+    new_devices = [IcsDevice(10, "New lamp", 1), IcsDevice(11, "New P1", 238)]
+    mock_client.async_get_devices.return_value = [*mock_client.devices, *new_devices]
+    mock_client.async_get_statuses.return_value.update(
+        {10: [1], 11: [1000, 2000, 3000, 4000, 500, 600]}
+    )
+    entry.runtime_data._last_device_refresh = 0
+
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert any(entity.unique_id == "klikaanklikuit-001122334455-10" for entity in entities)
+    assert any(
+        entity.unique_id == "klikaanklikuit-001122334455-11-p1-power_consumption"
+        for entity in entities
+    )
+
+
+async def test_stale_child_devices_can_be_removed_but_hub_cannot(hass, mock_client):
+    entry = await setup(hass)
+    registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    hub = next(device for device in devices if (DOMAIN, entry.entry_id) in device.identifiers)
+    child = next(device for device in devices if (DOMAIN, entry.entry_id) not in device.identifiers)
+
+    assert not await async_remove_config_entry_device(hass, entry, hub)
+    assert await async_remove_config_entry_device(hass, entry, child)
 
 
 async def test_inferred_alarm_state_is_exposed_as_provisional(hass, mock_client):

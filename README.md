@@ -15,7 +15,7 @@ If it is not available in the HACS catalog, open **Custom repositories**, add
 `https://github.com/Otte-S/KlikAanKlikUit-HomeAssistant` as an **Integration**,
 and then download **KlikAanKlikUit**.
 
-The hub and its supported devices appear automatically. Devices added or removed in the Trust app are synchronized when you reload the integration.
+The hub and its supported devices appear automatically. New devices added in the Trust app are discovered during a device-inventory refresh, at most every 15 minutes; reload the integration to sync sooner. Removed modules become unavailable after the next inventory refresh and can be deleted from their device page. The hub device itself cannot be removed this way.
 
 ## Remove the integration
 
@@ -40,6 +40,31 @@ The alarm sensor does not arm, disarm, or send commands. Codes 1 (disarmed), 2 (
 
 Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
 
+## Examples and use cases
+
+### Energy monitoring
+
+Add the P1 meter's four tariff energy sensors to the Home Assistant Energy dashboard. The live consumption and production sensors report power in watts and can be used for dashboards or threshold automations.
+
+For example, notify when live consumption rises above 3.5 kW. Replace the example entity ID with the one created for your meter:
+
+```yaml
+alias: Notify on high P1 consumption
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.p1_meter_power_consumption
+    above: 3500
+actions:
+  - action: notify.notify
+    data:
+      message: "P1 consumption is above 3.5 kW."
+mode: single
+```
+
+### Alarm-state monitoring
+
+The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel, and the inferred codes 4 and 5 should not be used to make security decisions or trigger safety-critical automations.
+
 ### Doorbells and remote controls
 
 A cloud state is not a button-press event. Short presses can occur between polls, and some transmitters never update the cloud. Repeated presses may also leave the same stored state. Do not use these experimental entities as a reliable doorbell event source. A shorter polling interval does not remove this limitation.
@@ -56,7 +81,9 @@ Status always comes from the cloud, in one request for all devices per polling c
 
 ## Options
 
-Open the integration's **Configure** menu.
+Use the integration's **Reconfigure** menu to update the hub MAC address or account email without removing the config entry. Enter a new password only when changing it; leave the optional password field empty to keep the current one. Reconfiguration validates the account and only accepts the hub already associated with this entry.
+
+Open the integration's **Configure** menu to change polling and local-network options.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -82,7 +109,7 @@ If HACS still lists `Otte-S/KlikAanKlikUit-HA`, replace that old repository with
 - **Configuration cannot load:** install the current repository URL, restart Home Assistant and check the logs. The integration no longer installs a Python library directly from Git.
 - **A Zigbee dimmer shows status but does not react:** version 3 uses the Zigbee power and brightness functions instead of the classic RF functions. Check the configured local IP and UDP access, then try cloud control by removing an unreachable manual IP.
 - **Sensors are unavailable:** check your cloud connection and the diagnostic status arrays. Missing or invalid status data is not presented as a successful update.
-- **New devices are missing:** reload the integration after adding them in the Trust app.
+- **New devices are missing:** allow up to 15 minutes for the next inventory refresh, or reload the integration after adding them in the Trust app.
 
 Download diagnostics from **Settings > Devices & services > KlikAanKlikUit > Download diagnostics**. Account credentials, MAC addresses, local IP addresses and device names are redacted. Include the device type, Home Assistant version and relevant logs in an issue. Never include passwords or AES keys.
 
@@ -97,6 +124,10 @@ python3.14 -m venv .venv
 ```
 
 GitHub Actions runs the regression suite, Hassfest and HACS validation. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
+
+## Contributors
+
+- [@bp-ouhaha](https://github.com/bp-ouhaha) — P1 meter sensors and read-only alarm-state support.
 
 ## License
 

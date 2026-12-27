@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import IcsConfigEntry
@@ -15,11 +15,21 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        Ics2000BinarySensor(coordinator, device)
-        for device in coordinator.client.devices
-        if classify(device) == CATEGORY_INPUT
-    )
+    known_device_ids: set[int] = set()
+
+    @callback
+    def add_new_devices() -> None:
+        entities = []
+        for device in coordinator.client.devices:
+            if device.id in known_device_ids or classify(device) != CATEGORY_INPUT:
+                continue
+            known_device_ids.add(device.id)
+            entities.append(Ics2000BinarySensor(coordinator, device))
+        if entities:
+            async_add_entities(entities)
+
+    add_new_devices()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
 
 
 class Ics2000BinarySensor(IcsEntity, BinarySensorEntity):

@@ -10,6 +10,14 @@
           "local_ip": "IPv4-adres van de hub (optioneel)"
         }
       },
+      "reconfigure": {
+        "title": "KlikAanKlikUit-hub opnieuw configureren",
+        "data": {
+          "mac": "MAC-adres van de hub",
+          "email": "E-mailadres van je account",
+          "password": "Nieuw accountwachtwoord (optioneel)"
+        }
+      },
       "reauth_confirm": {
         "title": "KlikAanKlikUit-inloggegevens bijwerken",
         "data": {
@@ -25,6 +33,8 @@
     },
     "abort": {
       "already_configured": "Deze hub is al geconfigureerd.",
+      "wrong_device": "Het ingevoerde MAC-adres hoort bij een andere hub.",
+      "reconfigure_successful": "KlikAanKlikUit-hub opnieuw geconfigureerd.",
       "reauth_successful": "Inloggegevens bijgewerkt."
     }
   },

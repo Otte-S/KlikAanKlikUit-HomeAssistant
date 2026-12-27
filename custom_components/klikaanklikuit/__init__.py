@@ -69,6 +69,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: IcsConfigEntry, device_entry: dr.DeviceEntry
+) -> bool:
+    """Allow users to remove child devices, but keep the hub entry itself."""
+    return (
+        entry.entry_id in device_entry.config_entries
+        and (DOMAIN, entry.entry_id) not in device_entry.identifiers
+    )
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version > 2:
         return False

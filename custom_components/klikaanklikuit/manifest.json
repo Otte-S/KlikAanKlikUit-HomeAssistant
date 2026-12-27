@@ -1,6 +1,10 @@
 {
   "domain": "klikaanklikuit",
   "name": "KlikAanKlikUit",
+  "categories": [
+    "hubs_protocols",
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@Otte-S"
   ],

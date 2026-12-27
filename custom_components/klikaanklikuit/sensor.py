@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import IcsConfigEntry
@@ -39,18 +39,31 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[SensorEntity] = []
-    for device in coordinator.client.devices:
-        category = classify(device)
-        if category == CATEGORY_TEMP_HUMIDITY:
-            entities.extend(
-                Ics2000Sensor(coordinator, device, kind) for kind in ("temperature", "humidity")
-            )
-        elif category == CATEGORY_P1:
-            entities.extend(Ics2000P1Sensor(coordinator, device, kind) for kind in P1_FIELDS)
-        elif category == CATEGORY_ALARM:
-            entities.append(Ics2000AlarmSensor(coordinator, device))
-    async_add_entities(entities)
+    known_device_ids: set[int] = set()
+
+    @callback
+    def add_new_devices() -> None:
+        entities: list[SensorEntity] = []
+        for device in coordinator.client.devices:
+            if device.id in known_device_ids:
+                continue
+            category = classify(device)
+            if category == CATEGORY_TEMP_HUMIDITY:
+                entities.extend(
+                    Ics2000Sensor(coordinator, device, kind) for kind in ("temperature", "humidity")
+                )
+            elif category == CATEGORY_P1:
+                entities.extend(Ics2000P1Sensor(coordinator, device, kind) for kind in P1_FIELDS)
+            elif category == CATEGORY_ALARM:
+                entities.append(Ics2000AlarmSensor(coordinator, device))
+            else:
+                continue
+            known_device_ids.add(device.id)
+        if entities:
+            async_add_entities(entities)
+
+    add_new_devices()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
 
 
 class Ics2000Sensor(IcsEntity, SensorEntity):

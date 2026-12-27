@@ -49,13 +49,13 @@ rules:
   discovery: done
   discovery-update-info: todo
   docs-data-update: done
-  docs-examples: todo
+  docs-examples: done
   docs-known-limitations: done
   docs-supported-devices: done
   docs-supported-functions: done
   docs-troubleshooting: done
-  docs-use-cases: todo
-  dynamic-devices: todo
+  docs-use-cases: done
+  dynamic-devices: done
   entity-category:
     status: exempt
     comment: The integration does not create diagnostic or configuration entities.
@@ -66,11 +66,11 @@ rules:
   icon-translations:
     status: exempt
     comment: Entities do not use state-dependent or custom icons.
-  reconfiguration-flow: todo
+  reconfiguration-flow: done
   repair-issues:
     status: exempt
     comment: There are no integration errors that require a repair issue.
-  stale-devices: todo
+  stale-devices: done
 
   # Platinum
   async-dependency: done

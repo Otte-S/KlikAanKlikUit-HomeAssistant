@@ -65,6 +65,27 @@ async def test_options_flow_uses_readonly_config_entry_and_can_clear_setup_ip(ha
     assert entry.options["local_ip"] == ""
 
 
+async def test_reconfigure_flow_updates_config_in_place(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.klikaanklikuit.config_flow.IcsClient.async_login", AsyncMock()),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload", AsyncMock(return_value=True)
+        ),
+    ):
+        flow = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"mac": DATA["mac"], "email": "new@example.com"}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["email"] == "new@example.com"
+    assert entry.data["password"] == DATA["password"]
+
+
 async def test_reauthentication_updates_credentials(hass):
     entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
     entry.add_to_hass(hass)

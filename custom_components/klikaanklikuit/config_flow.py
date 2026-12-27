@@ -67,6 +67,48 @@ class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                mac = normalize_mac(user_input[CONF_MAC])
+                data = {
+                    **entry.data,
+                    CONF_MAC: mac,
+                    CONF_EMAIL: user_input[CONF_EMAIL],
+                }
+                if user_input.get(CONF_PASSWORD):
+                    data[CONF_PASSWORD] = user_input[CONF_PASSWORD]
+                await self.async_set_unique_id(mac)
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                await self._async_validate(data)
+            except ValueError:
+                errors["base"] = "invalid_input"
+            except IcsAuthError:
+                errors["base"] = "invalid_auth"
+            except IcsError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_MAC: mac,
+                        CONF_EMAIL: data[CONF_EMAIL],
+                        CONF_PASSWORD: data[CONF_PASSWORD],
+                    },
+                )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_MAC, default=entry.data[CONF_MAC]): str,
+                vol.Required(CONF_EMAIL, default=entry.data[CONF_EMAIL]): str,
+                vol.Optional(CONF_PASSWORD): str,
+            }
+        )
+        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
+
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
