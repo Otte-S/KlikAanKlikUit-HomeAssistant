@@ -81,6 +81,13 @@
       },
       "alarm_state": {
         "name": "Alarm state"
+      },
+      "command_route": {
+        "name": "Command route",
+        "state": {
+          "local_udp_preferred": "Local UDP preferred",
+          "cloud_only": "Cloud only"
+        }
       }
     }
   }

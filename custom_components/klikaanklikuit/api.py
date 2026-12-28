@@ -9,7 +9,7 @@ import re
 import socket
 import struct
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import aiohttp
 from cryptography.hazmat.primitives import padding
@@ -95,6 +95,7 @@ class IcsClient:
         self._key: bytes | None = None
         self._home_id: int | str | None = None
         self.devices: list[IcsDevice] = []
+        self.last_command_transport: Literal["local_udp", "cloud"] | None = None
         self._command_lock = asyncio.Lock()
 
     async def _request(self, endpoint: str, *, decode_json: bool = True, **params: Any) -> Any:
@@ -255,7 +256,10 @@ class IcsClient:
                         sent_locally = True
                     except OSError:
                         pass
-                if not sent_locally:
+                if sent_locally:
+                    self.last_command_transport = "local_udp"
+                else:
+                    self.last_command_transport = "cloud"
                     await self._request(
                         "command.php",
                         decode_json=False,

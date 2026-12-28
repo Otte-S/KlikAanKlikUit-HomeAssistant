@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(
             "entry_data": dict(entry.data),
             "entry_options": dict(entry.options),
             "local_transport_configured": bool(coordinator.client.local_ip),
+            "last_command_transport": coordinator.client.last_command_transport,
             "last_update_success": coordinator.last_update_success,
             "devices": [
                 {

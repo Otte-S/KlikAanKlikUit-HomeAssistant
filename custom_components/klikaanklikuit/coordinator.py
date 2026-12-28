@@ -81,3 +81,5 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list[object]]]):
             raise ConfigEntryAuthFailed("Account credentials rejected") from err
         except IcsError as err:
             raise HomeAssistantError("Could not send the command to the ICS-2000") from err
+        finally:
+            self.async_update_listeners()

@@ -63,7 +63,7 @@ mode: single
 
 ### Alarm-state monitoring
 
-The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel, and the inferred codes 4 and 5 should not be used to make security decisions or trigger safety-critical automations.
+The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel. Code 5 remains an inferred interpretation and should not be used to make security decisions or trigger safety-critical automations.
 
 ### Doorbells and remote controls
 
@@ -76,6 +76,8 @@ A classic 433 MHz remote that sends directly to a receiver can change the physic
 The integration searches for a hub response matching the configured MAC address. A manually configured IPv4 address takes precedence, which is useful across VLANs. Allow UDP port 2012 between Home Assistant and the hub for local commands.
 
 If no local address is available, commands go through the cloud. A local socket error also falls back to the cloud. UDP has no delivery acknowledgement, so a successful send does not prove that the hub or RF receiver received it. An unreachable hub can silently drop UDP traffic; clear or correct the manual IP if needed.
+
+The hub device has a **Command route** diagnostic sensor. **Local UDP preferred** means a local address is configured or discovered; **Cloud only** means it is not. The `last_command_transport` attribute records the route used for the most recent command (`local_udp`, `cloud`, or `not_used`). This reports routing, not confirmed delivery.
 
 Status always comes from the cloud, in one request for all devices per polling cycle. After a command, the light briefly shows the requested state while waiting for the cloud. During a cloud outage, local light and gong commands remain available after a successful initial setup. Light states are marked as assumed until cloud updates resume; sensors become unavailable.
 

@@ -1,9 +1,17 @@
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfEnergy,
+    UnitOfPower,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import IcsConfigEntry
 from .api import IcsDevice
@@ -63,7 +71,38 @@ async def async_setup_entry(
             async_add_entities(entities)
 
     add_new_devices()
+    async_add_entities([Ics2000ConnectionSensor(coordinator)])
     entry.async_on_unload(coordinator.async_add_device_listener(add_new_devices))
+
+
+class Ics2000ConnectionSensor(CoordinatorEntity[Ics2000Coordinator], SensorEntity):
+    """Show the preferred route and the last command transport attempt."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_options = ["local_udp_preferred", "cloud_only"]
+    _attr_translation_key = "command_route"
+
+    def __init__(self, coordinator: Ics2000Coordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"klikaanklikuit-{coordinator.client.mac}-command-route"
+        self._attr_device_info = DeviceInfo(identifiers={coordinator.hub_identifier})
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> str:
+        return "local_udp_preferred" if self.coordinator.client.local_ip else "cloud_only"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, bool | str]:
+        return {
+            "local_ip_configured": bool(self.coordinator.client.local_ip),
+            "last_command_transport": self.coordinator.client.last_command_transport or "not_used",
+        }
 
 
 class Ics2000Sensor(IcsEntity, SensorEntity):

@@ -23,6 +23,7 @@ def mock_client():
         client = factory.return_value
         client.mac = "001122334455"
         client.local_ip = "10.0.0.2"
+        client.last_command_transport = None
         client.devices = [
             IcsDevice(1, "Desk", 1),
             IcsDevice(2, "Dimmer", 34),

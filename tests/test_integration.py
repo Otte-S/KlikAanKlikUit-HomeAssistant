@@ -37,7 +37,7 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 14
+    assert len(entities) == 15
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
@@ -59,6 +59,39 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     doorbell = next(e for e in entities if e.entity_id == "binary_sensor.doorbell")
     assert doorbell.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     assert not any(e.entity_id.endswith("unknown") for e in entities)
+    route = next(entity for entity in entities if "-command-route" in entity.unique_id)
+    route_state = hass.states.get(route.entity_id)
+    assert route_state.state == "local_udp_preferred"
+    assert route_state.attributes["last_command_transport"] == "not_used"
+
+
+async def test_command_route_shows_cloud_only_without_local_ip(hass, mock_client):
+    mock_client.local_ip = ""
+    entry = await setup(hass)
+    route = next(
+        entity
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if "-command-route" in entity.unique_id
+    )
+    assert hass.states.get(route.entity_id).state == "cloud_only"
+
+
+async def test_command_route_records_last_transport(hass, mock_client):
+    entry = await setup(hass)
+
+    async def send_locally(*args, **kwargs):
+        mock_client.last_command_transport = "local_udp"
+
+    mock_client.async_send.side_effect = send_locally
+    await hass.services.async_call("light", "turn_on", {"entity_id": "light.desk"}, blocking=True)
+    await hass.async_block_till_done()
+
+    route = next(
+        entity
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if "-command-route" in entity.unique_id
+    )
+    assert hass.states.get(route.entity_id).attributes["last_command_transport"] == "local_udp"
 
 
 async def test_new_devices_are_added_without_reloading_integration(hass, mock_client):

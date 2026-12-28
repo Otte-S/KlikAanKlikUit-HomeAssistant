@@ -154,6 +154,20 @@ def test_command_has_compatible_header_and_encrypted_payload():
     }
 
 
+async def test_successful_local_send_records_route(aioclient_mock):
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p", "10.0.0.2")
+        client._key = KEY
+        loop = asyncio.get_running_loop()
+        with (
+            patch("custom_components.klikaanklikuit.api.socket.socket"),
+            patch.object(loop, "sock_sendto", AsyncMock()),
+        ):
+            await client.async_send(1, 0, 1)
+    assert client.last_command_transport == "local_udp"
+    assert not aioclient_mock.mock_calls
+
+
 async def test_local_send_error_falls_back_to_cloud(aioclient_mock):
     aioclient_mock.post(BASE_URL + "/command.php", json=True)
     async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
@@ -167,6 +181,7 @@ async def test_local_send_error_falls_back_to_cloud(aioclient_mock):
             await client.async_send(1, 0, 1)
     assert len(aioclient_mock.mock_calls) == 1
     assert "command" in aioclient_mock.mock_calls[0][2]
+    assert client.last_command_transport == "cloud"
 
 
 async def test_discovery_ignores_a_different_hub():
@@ -199,6 +214,7 @@ async def test_successful_cloud_command_accepts_an_empty_response(aioclient_mock
         client._key = KEY
         await client.async_send(1, 0, 1)
     assert len(aioclient_mock.mock_calls) == 1
+    assert client.last_command_transport == "cloud"
 
 
 async def test_login_does_not_select_another_accounts_hub(aioclient_mock):

@@ -62,9 +62,7 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices: done
-  entity-category:
-    status: exempt
-    comment: The integration does not create diagnostic or configuration entities.
+  entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done
   entity-translations: done

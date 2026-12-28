@@ -81,6 +81,13 @@
       },
       "alarm_state": {
         "name": "Alarmstatus"
+      },
+      "command_route": {
+        "name": "Commandoverbinding",
+        "state": {
+          "local_udp_preferred": "Lokale UDP heeft voorkeur",
+          "cloud_only": "Alleen cloud"
+        }
       }
     }
   }
