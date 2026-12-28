@@ -32,7 +32,7 @@ ALARM_STATES = {
     4: "armed",
     5: "alarm_triggered",
 }
-ALARM_INFERRED_CODES = {4, 5}
+ALARM_INFERRED_CODES = {5}
 
 
 async def async_setup_entry(

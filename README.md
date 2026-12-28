@@ -36,7 +36,7 @@ In Home Assistant, go to **Settings > Devices & services**, open the KlikAanKlik
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
 
-The alarm sensor does not arm, disarm, or send commands. Codes 1 (disarmed), 2 (arming/sensor check), and 3 (walkout time) have been observed. Codes 4 (armed) and 5 (alarm triggered) are provisional interpretations and have not yet been observed. Do not rely on those inferred labels for security decisions.
+The alarm sensor does not arm, disarm, or send commands. Codes 1 (disarmed), 2 (arming/sensor check), 3 (walkout time), and 4 (armed) have been observed. Code 5 (alarm triggered) remains an inferred, unverified interpretation; do not rely on it for security decisions.
 
 Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
 

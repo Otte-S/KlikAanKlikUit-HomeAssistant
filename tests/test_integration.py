@@ -89,9 +89,18 @@ async def test_stale_child_devices_can_be_removed_but_hub_cannot(hass, mock_clie
     assert await async_remove_config_entry_device(hass, entry, child)
 
 
-async def test_inferred_alarm_state_is_exposed_as_provisional(hass, mock_client):
+@pytest.mark.parametrize(
+    ("code", "expected_state", "inferred"),
+    [(4, "armed", False), (5, "alarm_triggered", True)],
+)
+async def test_alarm_state_mapping_and_provisional_flag(
+    hass, mock_client, code, expected_state, inferred
+):
     entry = await setup(hass)
-    mock_client.async_get_statuses.return_value[9] = [4] + [0] * 16
+    mock_client.async_get_statuses.return_value = {
+        **mock_client.async_get_statuses.return_value,
+        9: [code] + [0] * 16,
+    }
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
@@ -102,9 +111,9 @@ async def test_inferred_alarm_state_is_exposed_as_provisional(hass, mock_client)
         if "-alarm-state" in entity.unique_id
     )
     state = hass.states.get(alarm.entity_id)
-    assert state.state == "armed"
-    assert state.attributes["state_code"] == 4
-    assert state.attributes["inferred_mapping"] is True
+    assert state.state == expected_state
+    assert state.attributes["state_code"] == code
+    assert state.attributes["inferred_mapping"] is inferred
 
 
 async def test_zigbee_dimming_uses_zigbee_functions_and_power_on(hass, mock_client):
