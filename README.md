@@ -121,11 +121,12 @@ Download diagnostics from **Settings > Devices & services > KlikAanKlikUit > Dow
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 .venv/bin/pytest
+.venv/bin/mypy --strict custom_components/klikaanklikuit
 .venv/bin/ruff check custom_components tests
 .venv/bin/ruff format --check custom_components tests
 ```
 
-GitHub Actions runs the regression suite, Hassfest and HACS validation. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
+GitHub Actions runs the regression suite, strict typing, Hassfest and HACS validation. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributors
 

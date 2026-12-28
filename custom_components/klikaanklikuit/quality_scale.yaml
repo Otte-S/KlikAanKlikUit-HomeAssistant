@@ -79,4 +79,6 @@ rules:
   # Platinum
   async-dependency: done
   inject-websession: done
-  strict-typing: todo
+  strict-typing:
+    status: todo
+    comment: Strict mypy runs in GitHub Actions; the integration is not yet registered in Home Assistant Core's .strict-typing file.
