@@ -181,7 +181,7 @@ class IcsClient:
         self.devices = devices
         return devices
 
-    async def async_get_statuses(self) -> dict[int, list]:
+    async def async_get_statuses(self) -> dict[int, list[object]]:
         ids = [device.id for device in self.devices]
         if not ids:
             return {}
@@ -193,7 +193,7 @@ class IcsClient:
         )
         if not isinstance(result, list) or not result or self._key is None:
             raise IcsError("Cloud returned an invalid status response")
-        statuses: dict[int, list] = {}
+        statuses: dict[int, list[object]] = {}
         for record in result:
             if not isinstance(record, dict):
                 raise IcsError("Cloud returned an invalid status record")

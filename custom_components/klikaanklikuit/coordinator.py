@@ -25,7 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 DEVICE_REFRESH_INTERVAL = timedelta(minutes=15).total_seconds()
 
 
-class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
+class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list[object]]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: IcsClient) -> None:
         super().__init__(
             hass,
@@ -38,6 +38,7 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         )
         self.client = client
         self.hub_identifier = (DOMAIN, entry.entry_id)
+        self.hub_device_id = ""
         self.tries = entry.options.get(CONF_TRIES, DEFAULT_TRIES)
         self.delay = entry.options.get(CONF_SLEEP, DEFAULT_SLEEP)
         self._last_device_refresh = time.monotonic()
@@ -59,7 +60,7 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list]]):
         for listener in tuple(self._device_listeners):
             listener()
 
-    async def _async_update_data(self) -> dict[int, list]:
+    async def _async_update_data(self) -> dict[int, list[object]]:
         try:
             if time.monotonic() - self._last_device_refresh >= DEVICE_REFRESH_INTERVAL:
                 previous_devices = self.client.devices

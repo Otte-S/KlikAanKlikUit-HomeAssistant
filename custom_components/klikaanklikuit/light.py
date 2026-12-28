@@ -2,9 +2,15 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
+from homeassistant.components.light import LightEntity
+from homeassistant.components.light.const import ColorMode
+
+if TYPE_CHECKING:
+    from homeassistant.components.light.const import ATTR_BRIGHTNESS
+else:
+    from homeassistant.components.light import ATTR_BRIGHTNESS
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -87,19 +93,25 @@ class Ics2000Light(IcsEntity, LightEntity):
         if self.optimistic:
             return self._optimistic_brightness
         index = dim_function(self.device)
-        if len(self.status) <= index or not isinstance(self.status[index], (int, float)):
+        status = self.status
+        if len(status) <= index:
             return None
-        return max(0, min(255, round(self.status[index] * 255 / max_brightness(self.device))))
+        value = status[index]
+        if not isinstance(value, (int, float)):
+            return None
+        return max(0, min(255, round(value * 255 / max_brightness(self.device))))
 
     @callback
     def _handle_coordinator_update(self) -> None:
         if self.optimistic:
             p, b = power_function(self.device), dim_function(self.device)
-            on_matches = len(self.status) > p and (self.status[p] == 1) == self._optimistic_on
+            status = self.status
+            on_matches = len(status) > p and (status[p] == 1) == self._optimistic_on
+            brightness_value = status[b] if len(status) > b else None
             brightness_matches = self._optimistic_brightness is None or (
-                len(self.status) > b
+                isinstance(brightness_value, (int, float))
                 and abs(
-                    round(self.status[b] * 255 / max_brightness(self.device))
+                    round(brightness_value * 255 / max_brightness(self.device))
                     - self._optimistic_brightness
                 )
                 <= math.ceil(255 / max_brightness(self.device))

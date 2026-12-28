@@ -86,11 +86,13 @@ class Ics2000Sensor(IcsEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        if len(self.status) <= self._index or not isinstance(
-            self.status[self._index], (int, float)
-        ):
+        status = self.status
+        if len(status) <= self._index:
             return None
-        value = round(self.status[self._index] / 100, 2)
+        raw_value = status[self._index]
+        if not isinstance(raw_value, (int, float)):
+            return None
+        value = round(raw_value / 100, 2)
         if self._index == 11 and not 0 <= value <= 100:
             return None
         return value
@@ -121,11 +123,13 @@ class Ics2000P1Sensor(IcsEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        if len(self.status) <= self._index or not isinstance(
-            self.status[self._index], (int, float)
-        ):
+        status = self.status
+        if len(status) <= self._index:
             return None
-        return self.status[self._index] / self._divisor
+        raw_value = status[self._index]
+        if not isinstance(raw_value, (int, float)):
+            return None
+        return raw_value / self._divisor
 
     @property
     def extra_state_attributes(self) -> dict[str, int]:

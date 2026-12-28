@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import IcsDevice
@@ -23,11 +23,11 @@ class IcsEntity(CoordinatorEntity[Ics2000Coordinator]):
             name=device.name,
             manufacturer=MANUFACTURER,
             model=f"ICS-2000 type {device.device_type}",
-            via_device=coordinator.hub_identifier,
+            via_device_id=coordinator.hub_device_id,
         )
 
     @property
-    def status(self) -> list:
+    def status(self) -> list[object]:
         return (self.coordinator.data or {}).get(self.device.id, [])
 
     @property

@@ -42,13 +42,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool:
     coordinator = Ics2000Coordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
-    dr.async_get(hass).async_get_or_create(
+    hub_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={coordinator.hub_identifier},
         manufacturer=MANUFACTURER,
         model=MODEL_HUB,
         name="KlikAanKlikUit hub",
     )
+    coordinator.hub_device_id = hub_device.id
     for device in client.devices:
         if classify(device) is None:
             _LOGGER.warning(
