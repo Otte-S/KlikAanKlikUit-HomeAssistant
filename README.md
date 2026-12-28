@@ -129,7 +129,7 @@ GitHub Actions runs the regression suite, Hassfest and HACS validation. The rele
 
 ## Contributors
 
-- [@bp-ouhaha](https://github.com/bp-ouhaha) — P1 meter sensors and read-only alarm-state support.
+- [@bp-ouhaha](https://github.com/bp-ouhaha) — Integration maintenance and quality improvements, including dynamic device discovery and reconfiguration, P1 meter sensors, read-only alarm-state monitoring, local/cloud command-route diagnostics, and related tests, translations, and documentation.
 
 ## License
 
