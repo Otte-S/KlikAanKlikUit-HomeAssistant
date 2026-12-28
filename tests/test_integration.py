@@ -16,7 +16,6 @@ from custom_components.klikaanklikuit.api import IcsAuthError, IcsDevice, IcsErr
 from custom_components.klikaanklikuit.const import DOMAIN
 from custom_components.klikaanklikuit.coordinator import DEVICE_REFRESH_INTERVAL
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
-from custom_components.klikaanklikuit.sensor import Ics2000AlarmAccessorySensor
 
 DATA = {
     "mac": "001122334455",
@@ -38,7 +37,7 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 19
+    assert len(entities) == 15
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
@@ -64,25 +63,26 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     route_state = hass.states.get(route.entity_id)
     assert route_state.state == "local_udp_preferred"
     assert route_state.attributes["last_command_transport"] == "not_used"
-    raw_accessories = [
-        entity for entity in entities if "-alarm-accessory-raw-status" in entity.unique_id
-    ]
-    assert len(raw_accessories) == 4
-    assert all(
-        entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION for entity in raw_accessories
-    )
 
 
-async def test_alarm_accessory_raw_status_preserves_function_array(hass, mock_client):
+async def test_alarm_accessories_are_registered_under_alarm_module(hass, mock_client):
     entry = await setup(hass)
-    device = next(device for device in mock_client.devices if device.id == 12)
-    sensor = Ics2000AlarmAccessorySensor(entry.runtime_data, device)
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    alarm = next(device for device in devices if device.name == "Alarm Module")
+    expected_names = {
+        "Remote control",
+        "Contact sensor (garage)",
+        "Motion sensor hallway",
+        "Siren",
+    }
+    accessories = [device for device in devices if device.name in expected_names]
 
-    assert sensor.native_value == "39,0,0,1,0"
-    assert sensor.extra_state_attributes["raw_function_values"] == [39, 0, 0, 1, 0]
-    contact = next(device for device in mock_client.devices if device.id == 11)
-    contact_sensor = Ics2000AlarmAccessorySensor(entry.runtime_data, contact)
-    assert contact_sensor.extra_state_attributes["smd_info"] == {"group": 240}
+    assert {device.name for device in accessories} == expected_names
+    assert all(device.via_device_id == alarm.id for device in accessories)
+    assert not any(
+        "alarm-accessory" in entity.unique_id
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    )
 
 
 async def test_command_route_shows_cloud_only_without_local_ip(hass, mock_client):

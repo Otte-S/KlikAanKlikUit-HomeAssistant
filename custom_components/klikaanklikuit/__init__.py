@@ -4,7 +4,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_MAC, CONF_PASSWORD, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -13,7 +13,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import IcsAuthError, IcsClient, IcsError, normalize_mac
 from .const import CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
 from .coordinator import Ics2000Coordinator
-from .device_classifier import classify
+from .device_classifier import (
+    ALARM_ACCESSORY_MODEL_NAMES,
+    CATEGORY_ALARM,
+    CATEGORY_ALARM_ACCESSORY,
+    classify,
+)
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.LIGHT, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
@@ -50,6 +55,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool:
         name="KlikAanKlikUit hub",
     )
     coordinator.hub_device_id = hub_device.id
+    device_registry = dr.async_get(hass)
+
+    @callback
+    def register_alarm_accessory_devices() -> None:
+        alarm_module = next(
+            (device for device in client.devices if classify(device) == CATEGORY_ALARM), None
+        )
+        if alarm_module is None:
+            return
+        alarm_device = device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, f"{client.mac}-{alarm_module.id}")},
+            manufacturer=MANUFACTURER,
+            model=f"ICS-2000 type {alarm_module.device_type}",
+            name=alarm_module.name,
+            via_device_id=hub_device.id,
+        )
+        for device in client.devices:
+            if classify(device) != CATEGORY_ALARM_ACCESSORY:
+                continue
+            device_registry.async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={(DOMAIN, f"{client.mac}-{device.id}")},
+                manufacturer=MANUFACTURER,
+                model=f"ICS-2000 {ALARM_ACCESSORY_MODEL_NAMES[device.device_type]}",
+                name=device.name,
+                via_device_id=alarm_device.id,
+            )
+
+    register_alarm_accessory_devices()
+    entry.async_on_unload(coordinator.async_add_device_listener(register_alarm_accessory_devices))
     for device in client.devices:
         if classify(device) is None:
             _LOGGER.warning(

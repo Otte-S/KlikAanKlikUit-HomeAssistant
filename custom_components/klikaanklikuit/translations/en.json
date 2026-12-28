@@ -82,9 +82,6 @@
       "alarm_state": {
         "name": "Alarm state"
       },
-      "alarm_accessory_raw_status": {
-        "name": "Raw accessory status"
-      },
       "command_route": {
         "name": "Command route",
         "state": {

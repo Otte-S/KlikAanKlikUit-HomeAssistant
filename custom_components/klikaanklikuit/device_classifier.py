@@ -14,6 +14,12 @@ CATEGORY_ALARM_ACCESSORY = "alarm_accessory"
 P1_TYPES = {238}
 ALARM_TYPES = {240}
 ALARM_ACCESSORY_TYPES = {16, 17, 18, 20}
+ALARM_ACCESSORY_MODEL_NAMES = {
+    16: "ARC remote",
+    17: "ARC contact sensor",
+    18: "ARC motion sensor",
+    20: "ARC siren",
+}
 LIGHT_TYPES = {1, 3, 12, 33, 41}
 DIMMER_TYPES = {2, 24, 34, 35, 36, 40}
 TEMP_HUMIDITY_TYPES = {46}

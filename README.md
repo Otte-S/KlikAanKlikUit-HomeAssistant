@@ -63,7 +63,7 @@ mode: single
 
 ### Alarm-state monitoring
 
-The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel. Codes 1 (disarmed), 2 (arming/sensor check), 3 (walkout time), and 4 (armed) have been observed; code 5 (alarm triggered) remains inferred and must not be used for safety-critical automations. ARC remote, contact, motion, and siren accessories (device types 16, 17, 18, and 20) are discovered as disabled-by-default diagnostic entities exposing raw function arrays. Their per-accessory state and battery fields are not yet mapped; do not rely on raw values for security decisions.
+The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel. Codes 1 (disarmed), 2 (arming/sensor check), 3 (walkout time), and 4 (armed) have been observed; code 5 (alarm triggered) remains inferred and must not be used for safety-critical automations. ARC remote, contact, motion, and siren accessories (device types 16, 17, 18, and 20) are discovered as named child devices under the Alarm Module, but no per-accessory entities are exposed yet. Their state and battery fields are not mapped. The current cloud inventory does not include the older `smd_info` group metadata.
 
 ### Doorbells and remote controls
 

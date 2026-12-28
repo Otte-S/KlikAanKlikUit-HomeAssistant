@@ -5,7 +5,7 @@
 - Add P1 meter tariff counters and live power as sensor entities.
 - Include P1 and Alarm modules that omit the standard device info block.
 - Add a read-only alarm state sensor; codes 1–4 are observed and code 5 remains provisional.
-- Discover ARC remote, contact, motion, and siren accessories as raw-status diagnostic entities; accessory function and battery fields remain unmapped.
+- Discover ARC remote, contact, motion, and siren accessories as named child devices under the Alarm Module; accessory entities and battery fields remain unmapped.
 
 ## 3.0.1
 
