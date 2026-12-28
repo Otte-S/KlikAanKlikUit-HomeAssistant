@@ -28,6 +28,7 @@ async def async_get_config_entry_diagnostics(
                     "name": device.name,
                     "device_type": device.device_type,
                     "category": classify(device),
+                    "smd_info": device.smd_info,
                     "status": (coordinator.data or {}).get(device.id),
                 }
                 for device in coordinator.client.devices

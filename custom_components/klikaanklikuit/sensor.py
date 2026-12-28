@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import (
     PERCENTAGE,
@@ -18,6 +20,7 @@ from .api import IcsDevice
 from .coordinator import Ics2000Coordinator
 from .device_classifier import (
     CATEGORY_ALARM,
+    CATEGORY_ALARM_ACCESSORY,
     CATEGORY_P1,
     CATEGORY_TEMP_HUMIDITY,
     classify,
@@ -64,6 +67,8 @@ async def async_setup_entry(
                 entities.extend(Ics2000P1Sensor(coordinator, device, kind) for kind in P1_FIELDS)
             elif category == CATEGORY_ALARM:
                 entities.append(Ics2000AlarmSensor(coordinator, device))
+            elif category == CATEGORY_ALARM_ACCESSORY:
+                entities.append(Ics2000AlarmAccessorySensor(coordinator, device))
             else:
                 continue
             known_device_ids.add(device.id)
@@ -175,6 +180,29 @@ class Ics2000P1Sensor(IcsEntity, SensorEntity):
         return {"function_index": self._index}
 
 
+class Ics2000AlarmAccessorySensor(IcsEntity, SensorEntity):
+    """Expose raw accessory functions until their meanings are verified."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
+        super().__init__(coordinator, device, "-alarm-accessory-raw-status")
+        self._attr_translation_key = "alarm_accessory_raw_status"
+
+    @property
+    def native_value(self) -> str | None:
+        return ",".join(str(value) for value in self.status) if self.status else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "device_type": self.device.device_type,
+            "smd_info": self.device.smd_info,
+            "raw_function_values": self.status,
+        }
+
+
 class Ics2000AlarmSensor(IcsEntity, SensorEntity):
     """Read-only alarm mode sensor; it never sends commands."""
 
@@ -192,9 +220,10 @@ class Ics2000AlarmSensor(IcsEntity, SensorEntity):
         return ALARM_STATES.get(self.status[0], "unknown")
 
     @property
-    def extra_state_attributes(self) -> dict[str, int | bool | None]:
+    def extra_state_attributes(self) -> dict[str, Any]:
         code = self.status[0] if self.status and isinstance(self.status[0], int) else None
         return {
             "state_code": code,
             "inferred_mapping": code in ALARM_INFERRED_CODES if code is not None else False,
+            "raw_function_values": self.status,
         }

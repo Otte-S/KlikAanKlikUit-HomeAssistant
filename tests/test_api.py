@@ -95,6 +95,45 @@ async def test_inventory_keeps_numeric_types_and_unicode_names(aioclient_mock):
     assert devices == [IcsDevice(42, "Büro 🌡", 46), IcsDevice(43, "Unknown", 999)]
 
 
+async def test_inventory_discovers_arc_alarm_accessories_and_keeps_optional_smd_info(
+    aioclient_mock,
+):
+    smd_info = {"group": 240, "group-type": 0, "hidden": True, "disabled": False}
+    aioclient_mock.post(
+        BASE_URL + "/gateway.php",
+        json=[
+            {
+                "data": encrypted(
+                    {"module": {"id": 88, "name": "Motion hallway", "device": 18, "info": [1]}}
+                ),
+                "smd_info": smd_info,
+            },
+            {
+                "data": encrypted(
+                    {"module": {"id": 89, "name": "Contact garage", "device": 17, "info": [1]}}
+                )
+            },
+            {
+                "data": encrypted(
+                    {"module": {"id": 90, "name": "Remote", "device": 16, "info": [1]}}
+                )
+            },
+            {"data": encrypted({"module": {"id": 91, "name": "Siren", "device": 20, "info": [1]}})},
+        ],
+    )
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        devices = await client.async_get_devices()
+
+    assert devices == [
+        IcsDevice(88, "Motion hallway", 18, smd_info),
+        IcsDevice(89, "Contact garage", 17),
+        IcsDevice(90, "Remote", 16),
+        IcsDevice(91, "Siren", 20),
+    ]
+
+
 async def test_inventory_keeps_p1_and_alarm_modules_without_info(aioclient_mock):
     aioclient_mock.post(
         BASE_URL + "/gateway.php",

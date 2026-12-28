@@ -82,6 +82,9 @@
       "alarm_state": {
         "name": "Alarmstatus"
       },
+      "alarm_accessory_raw_status": {
+        "name": "Ruwe accessoirestatus"
+      },
       "command_route": {
         "name": "Commandoverbinding",
         "state": {

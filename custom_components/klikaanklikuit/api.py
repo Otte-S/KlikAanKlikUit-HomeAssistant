@@ -76,6 +76,7 @@ class IcsDevice:
     id: int
     name: str
     device_type: int
+    smd_info: dict[str, Any] | None = None
 
 
 class IcsClient:
@@ -170,11 +171,13 @@ class IcsClient:
                 # still expose readable function status through entity.php.
                 if "info" not in module and device_type not in (238, 240):
                     continue
+                smd_info = record.get("smd_info")
                 devices.append(
                     IcsDevice(
                         int(module["id"]),
                         str(module["name"]),
                         device_type,
+                        smd_info if isinstance(smd_info, dict) else None,
                     )
                 )
         except (KeyError, TypeError, ValueError) as err:

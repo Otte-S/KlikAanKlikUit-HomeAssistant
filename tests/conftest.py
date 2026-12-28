@@ -34,6 +34,10 @@ def mock_client():
             IcsDevice(7, "Unknown", 999),
             IcsDevice(8, "P1 Module", 238),
             IcsDevice(9, "Alarm Module", 240),
+            IcsDevice(10, "Remote control", 16),
+            IcsDevice(11, "Contact sensor (garage)", 17, {"group": 240}),
+            IcsDevice(12, "Motion sensor hallway", 18),
+            IcsDevice(13, "Siren", 20),
         ]
         client.async_login = AsyncMock()
         client.async_get_devices = AsyncMock(return_value=client.devices)
@@ -50,6 +54,10 @@ def mock_client():
                 6: [1],
                 8: [1139225, 1837881, 1640166, 644397, 698, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 4],
                 9: [3] + [0] * 16,
+                10: [39, 1],
+                11: [39, 0, 1, 0],
+                12: [39, 0, 0, 1, 0],
+                13: [39, 0, 0, 0, 0, 1, 1],
             }
         )
         client.async_send = AsyncMock()
