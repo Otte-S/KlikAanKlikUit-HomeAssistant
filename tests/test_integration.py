@@ -2,7 +2,7 @@ import time
 from unittest.mock import patch
 
 import pytest
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
@@ -38,7 +38,7 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 15
+    assert len(entities) == 26
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
@@ -111,10 +111,62 @@ async def test_alarm_accessories_are_registered_under_alarm_module(hass, mock_cl
 
     assert {device.name for device in accessories} == expected_names
     assert all(device.via_device_id == alarm.id for device in accessories)
-    assert not any(
-        "alarm-accessory" in entity.unique_id
-        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    )
+    expected_fields = {
+        "Remote control": {"battery_low"},
+        "Contact sensor (garage)": {"contact_open", "battery_low", "connected"},
+        "Motion sensor hallway": {"motion", "tamper", "battery_low", "connected"},
+        "Siren": {"tamper", "battery_low", "connected"},
+    }
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    for device in accessories:
+        fields = {
+            entity.unique_id.split("-alarm-accessory-")[1]
+            for entity in entities
+            if entity.device_id == device.id and "-alarm-accessory-" in entity.unique_id
+        }
+        assert fields == expected_fields[device.name]
+    mock_client.async_send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("device_id", "status", "expected"),
+    [
+        (10, [39, 0], {"battery_low": "on"}),
+        (11, [39, 22, 1, 1], {"contact_open": "on", "battery_low": "off", "connected": "on"}),
+        (11, [39, 23, 0, 1], {"contact_open": "off", "battery_low": "on", "connected": "on"}),
+        (11, [39, 0, 1, 1], {"contact_open": STATE_UNKNOWN}),
+        (12, [39, 22, 25, 1, 1], {"motion": "on", "tamper": "on", "connected": "on"}),
+        (12, [39, 0, 0, 1, 1], {"motion": "off", "tamper": "off", "battery_low": "off"}),
+        (
+            12,
+            [39, 22, 25, 0, 0],
+            {
+                "motion": STATE_UNKNOWN,
+                "tamper": STATE_UNKNOWN,
+                "battery_low": STATE_UNKNOWN,
+                "connected": "off",
+            },
+        ),
+        (12, [39, 22, 25, 0], {"motion": STATE_UNKNOWN, "connected": STATE_UNKNOWN}),
+        (12, [], {"motion": STATE_UNAVAILABLE, "connected": STATE_UNAVAILABLE}),
+        (13, [39, 0, 0, 0, 25, 0, 1], {"tamper": "on", "battery_low": "on", "connected": "on"}),
+    ],
+)
+async def test_alarm_accessory_flags(hass, mock_client, device_id, status, expected):
+    entry = await setup(hass)
+    mock_client.async_get_statuses.return_value = {
+        **mock_client.async_get_statuses.return_value,
+        device_id: status,
+    }
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    for kind, expected_state in expected.items():
+        unique_id = f"klikaanklikuit-{mock_client.mac}-{device_id}-alarm-accessory-{kind}"
+        entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, unique_id)
+        assert hass.states.get(entity_id).state == expected_state
+    mock_client.async_send.assert_not_called()
 
 
 async def test_command_route_shows_cloud_only_without_local_ip(hass, mock_client):
@@ -148,7 +200,11 @@ async def test_command_route_records_last_transport(hass, mock_client):
 
 async def test_new_devices_are_added_without_reloading_integration(hass, mock_client):
     entry = await setup(hass)
-    new_devices = [IcsDevice(20, "New lamp", 1), IcsDevice(21, "New P1", 238)]
+    new_devices = [
+        IcsDevice(20, "New lamp", 1),
+        IcsDevice(21, "New P1", 238),
+        IcsDevice(22, "New motion sensor", 18),
+    ]
     mock_client.async_get_devices.return_value = [*mock_client.devices, *new_devices]
     entry.runtime_data._last_device_refresh = time.monotonic() - DEVICE_REFRESH_INTERVAL - 1
 
@@ -161,6 +217,18 @@ async def test_new_devices_are_added_without_reloading_integration(hass, mock_cl
         entity.unique_id == "klikaanklikuit-001122334455-21-p1-power_consumption"
         for entity in entities
     )
+    motion = next(
+        entity
+        for entity in entities
+        if entity.unique_id == "klikaanklikuit-001122334455-22-alarm-accessory-motion"
+    )
+    registry = dr.async_get(hass)
+    alarm = next(
+        device
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if (DOMAIN, "001122334455-9") in device.identifiers
+    )
+    assert registry.async_get(motion.device_id).via_device_id == alarm.id
 
 
 @pytest.mark.parametrize("device_id", [1, 12])
@@ -184,17 +252,18 @@ async def test_only_stale_child_devices_can_be_removed(hass, mock_client, device
 
 
 @pytest.mark.parametrize(
-    ("code", "expected_state", "inferred"),
+    ("code", "expected_state", "observed_live"),
     [
-        (2, "arming_sensor_check", False),
-        (3, "walkout_time", False),
-        (4, "armed", False),
-        (5, "alarm_triggered", True),
+        (0, "unknown", False),
+        (1, "disarmed", True),
+        (2, "arming_sensor_check", True),
+        (3, "walkout_time", True),
+        (4, "armed", True),
+        (5, "arm_error", False),
+        (6, "alarm_triggered", False),
     ],
 )
-async def test_alarm_state_mapping_and_provisional_flag(
-    hass, mock_client, code, expected_state, inferred
-):
+async def test_alarm_state_mapping(hass, mock_client, code, expected_state, observed_live):
     entry = await setup(hass)
     mock_client.async_get_statuses.return_value = {
         **mock_client.async_get_statuses.return_value,
@@ -212,7 +281,8 @@ async def test_alarm_state_mapping_and_provisional_flag(
     state = hass.states.get(alarm.entity_id)
     assert state.state == expected_state
     assert state.attributes["state_code"] == code
-    assert state.attributes["inferred_mapping"] is inferred
+    assert state.attributes["inferred_mapping"] is False
+    assert state.attributes["observed_live"] is observed_live
     assert state.attributes["raw_function_values"] == [code] + [0] * 16
 
 

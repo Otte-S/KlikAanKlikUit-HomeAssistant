@@ -42,9 +42,10 @@ ALARM_STATES = {
     2: "arming_sensor_check",
     3: "walkout_time",
     4: "armed",
-    5: "alarm_triggered",
+    5: "arm_error",
+    6: "alarm_triggered",
 }
-ALARM_INFERRED_CODES = {5}
+ALARM_LIVE_OBSERVED_CODES = {1, 2, 3, 4}
 
 
 async def async_setup_entry(
@@ -196,16 +197,21 @@ class Ics2000AlarmSensor(IcsEntity, SensorEntity):
         self._attr_translation_key = "alarm_state"
 
     @property
+    def _state_code(self) -> int | None:
+        status = self.status
+        return status[0] if status and type(status[0]) is int else None
+
+    @property
     def native_value(self) -> str | None:
-        if not self.status or not isinstance(self.status[0], int):
-            return None
-        return ALARM_STATES.get(self.status[0], "unknown")
+        code = self._state_code
+        return ALARM_STATES.get(code, "unknown") if code is not None else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        code = self.status[0] if self.status and isinstance(self.status[0], int) else None
+        code = self._state_code
         return {
             "state_code": code,
-            "inferred_mapping": code in ALARM_INFERRED_CODES if code is not None else False,
+            "inferred_mapping": False,
+            "observed_live": code in ALARM_LIVE_OBSERVED_CODES,
             "raw_function_values": self.status,
         }

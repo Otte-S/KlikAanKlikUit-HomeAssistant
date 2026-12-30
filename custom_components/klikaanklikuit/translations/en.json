@@ -58,6 +58,13 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "alarm_accessory_battery_low": { "name": "Low battery" },
+      "alarm_accessory_connected": { "name": "Connectivity" },
+      "alarm_accessory_contact_open": { "name": "Contact" },
+      "alarm_accessory_motion": { "name": "Motion" },
+      "alarm_accessory_tamper": { "name": "Tamper" }
+    },
     "sensor": {
       "temperature": {
         "name": "Temperature"
@@ -84,7 +91,16 @@
         "name": "Power production"
       },
       "alarm_state": {
-        "name": "Alarm state"
+        "name": "Alarm state",
+        "state": {
+          "disarmed": "Disarmed",
+          "arming_sensor_check": "Checking sensors",
+          "walkout_time": "Exit delay",
+          "armed": "Armed",
+          "arm_error": "Arming error",
+          "alarm_triggered": "Alarm triggered",
+          "unknown": "Unknown"
+        }
       },
       "command_route": {
         "name": "Command route",

@@ -32,11 +32,13 @@ In Home Assistant, go to **Settings > Devices & services**, open the KlikAanKlik
 | Gong, type 13 | Button | Send a chime command |
 | Temperature and humidity, type 46 | Two sensors | Temperature and relative humidity |
 | P1 meter, type 238 | Six sensors | Consumed/produced energy by tariff (kWh) and live consumption/production (W) |
-| Alarm module, type 240 | Read-only enum sensor | Observed state codes 1–3; codes 4–5 are inferred and unverified |
+| Alarm module, type 240 | Read-only enum sensor | Disarmed, checking sensors, exit delay, armed, arming error, and alarm triggered |
+| ARC remote, type 16 | Diagnostic binary sensor | Low battery |
+| ARC contact sensor, type 17 | Binary sensors | Open/closed, low battery, and connectivity |
+| ARC motion sensor, type 18 | Binary sensors | Motion, low battery, connectivity, and tamper |
+| ARC siren, type 20 | Diagnostic binary sensors | Low battery, connectivity, and tamper; no siren controls |
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
-
-The alarm sensor does not arm, disarm, or send commands. Codes 1 (disarmed), 2 (arming/sensor check), 3 (walkout time), and 4 (armed) have been observed. Code 5 (alarm triggered) remains an inferred, unverified interpretation; do not rely on it for security decisions.
 
 Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
 
@@ -63,7 +65,9 @@ mode: single
 
 ### Alarm-state monitoring
 
-The alarm module exposes a read-only sensor for dashboards. It does not provide an alarm control panel. Codes 1 (disarmed), 2 (arming/sensor check), 3 (walkout time), and 4 (armed) have been observed; code 5 (alarm triggered) remains inferred and must not be used for safety-critical automations. ARC remote, contact, motion, and siren accessories (device types 16, 17, 18, and 20) are discovered as named child devices under the Alarm Module, but no per-accessory entities are exposed yet. Their state and battery fields are not mapped. The current cloud inventory does not include the older `smd_info` group metadata.
+The integration cannot arm, disarm, or activate the siren. Codes 1–4 have been observed live. The KlikAanKlikUit 5.1.2 app identifies code 5 as **arming error** and code 6 as **alarm triggered**; neither has been observed live.
+
+ARC accessories appear under **Connected devices** on the Alarm Module. On accessories that report connectivity, readings other than connectivity are shown as unknown when the hub reports them offline or hasn't reported their connection state. Battery status is a low-battery flag, not a percentage. These entities use polled cloud snapshots: short motion or tamper events may be missed, and offline status can be delayed. Don't use these readings for safety-critical automations.
 
 ### Doorbells and remote controls
 

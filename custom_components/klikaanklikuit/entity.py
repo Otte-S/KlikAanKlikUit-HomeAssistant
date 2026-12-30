@@ -12,14 +12,23 @@ class IcsEntity(CoordinatorEntity[Ics2000Coordinator]):
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: Ics2000Coordinator, device: IcsDevice, suffix: str = ""
+        self,
+        coordinator: Ics2000Coordinator,
+        device: IcsDevice,
+        suffix: str = "",
+        *,
+        device_already_registered: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self.device = device
         identity = f"{coordinator.client.mac}-{device.id}"
         self._attr_unique_id = f"klikaanklikuit-{identity}{suffix}"
+        identifiers = {(DOMAIN, identity)}
+        if device_already_registered:
+            self._attr_device_info = DeviceInfo(identifiers=identifiers)
+            return
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, identity)},
+            identifiers=identifiers,
             name=device.name,
             manufacturer=MANUFACTURER,
             model=f"ICS-2000 type {device.device_type}",

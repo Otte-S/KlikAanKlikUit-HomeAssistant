@@ -58,6 +58,13 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "alarm_accessory_battery_low": { "name": "Batterij bijna leeg" },
+      "alarm_accessory_connected": { "name": "Verbinding" },
+      "alarm_accessory_contact_open": { "name": "Contact" },
+      "alarm_accessory_motion": { "name": "Beweging" },
+      "alarm_accessory_tamper": { "name": "Sabotage" }
+    },
     "sensor": {
       "temperature": {
         "name": "Temperatuur"
@@ -84,7 +91,16 @@
         "name": "Terugleververmogen"
       },
       "alarm_state": {
-        "name": "Alarmstatus"
+        "name": "Alarmstatus",
+        "state": {
+          "disarmed": "Uitgeschakeld",
+          "arming_sensor_check": "Sensoren controleren",
+          "walkout_time": "Uitlooptijd",
+          "armed": "Ingeschakeld",
+          "arm_error": "Fout bij inschakelen",
+          "alarm_triggered": "Alarm afgegaan",
+          "unknown": "Onbekend"
+        }
       },
       "command_route": {
         "name": "Commandoverbinding",
