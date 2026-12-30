@@ -130,6 +130,38 @@ async def test_alarm_panel_reports_only_observed_states(hass, mock_client, code,
     assert hass.states.get(panel).state == state
 
 
+async def test_arming_error_is_reported_without_claiming_armed_or_disarmed(hass, mock_client):
+    entry, panel = await setup_panel(hass, mock_client)
+    coordinator = entry.runtime_data
+    with (
+        patch.object(coordinator, "async_request_refresh", AsyncMock()),
+        patch(
+            "custom_components.klikaanklikuit.alarm_control_panel.persistent_notification.async_create"
+        ) as notify,
+    ):
+        await command(hass, panel, "alarm_arm_away")
+        mock_client.async_get_alarm_status.return_value = [2]
+        await coordinator.async_refresh()
+        assert hass.states.get(panel).state == "arming"
+        notify.assert_not_called()
+
+        mock_client.async_get_alarm_status.return_value = [5]
+        await coordinator.async_refresh()
+        panel_state = hass.states.get(panel)
+        assert panel_state.state == STATE_UNKNOWN
+        assert panel_state.attributes["state_code"] == 5
+        assert panel_state.attributes["arming_error"] is True
+        assert coordinator.update_interval == timedelta(seconds=30)
+        assert any(state.state == "arm_error" for state in hass.states.async_all("sensor"))
+
+        mock_client.async_get_statuses.return_value[9] = [5]
+        await coordinator.async_refresh()
+        notify.assert_called_once()
+        assert notify.call_args.kwargs["notification_id"] == f"{panel}_arming_error"
+
+    mock_client.async_send_alarm.assert_awaited_once_with(9, arm=True)
+
+
 async def test_alarm_timeout_reports_unknown_outcome_and_keeps_polling(hass, mock_client):
     entry, panel = await setup_panel(hass, mock_client, initial_state=3)
     coordinator = entry.runtime_data

@@ -73,7 +73,13 @@
   },
   "entity": {
     "alarm_control_panel": {
-      "alarm_control": { "name": "Alarm control" }
+      "alarm_control": {
+        "name": "Alarm control",
+        "state_attributes": {
+          "arming_error": { "name": "Arming error" },
+          "state_code": { "name": "Alarm state code" }
+        }
+      }
     },
     "binary_sensor": {
       "alarm_accessory_battery_low": { "name": "Low battery" },

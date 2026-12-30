@@ -75,6 +75,8 @@ Open the integration's **Configure** menu, enable **Alarm controls**, and set a 
 
 Alarm commands require both LAN access to the hub and a cloud connection. HA reads fresh versions locally, sends one cloud request, and checks for a gateway acknowledgement. It speeds up polling of the alarm temporarily after a command without speeding up P1 and other device polling. The panel shows **Arming** during sensor checks and walkout, and reports **Armed Away** or **Disarmed** only when the hub reports that state. If a command is pending, rejected, or its outcome is unknown, check the app. HA does not automatically resend alarm commands. There are no siren controls or alternate arming modes.
 
+If the hub reports an arming error, HA shows **Unknown** on the panel rather than claiming the alarm is armed or disarmed. The panel exposes the **Arming error** detail and raises a Home Assistant notification when it observes a new failure. Check the official app for the cause.
+
 ### Doorbells and remote controls
 
 A cloud state is not a button-press event. Short presses can occur between polls, and some transmitters never update the cloud. Repeated presses may also leave the same stored state. Do not use these experimental entities as a reliable doorbell event source. A shorter polling interval does not remove this limitation.

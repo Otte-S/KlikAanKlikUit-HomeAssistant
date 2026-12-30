@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hmac import compare_digest
 
+from homeassistant.components import persistent_notification
 from homeassistant.components.alarm_control_panel import AlarmControlPanelEntity
 from homeassistant.components.alarm_control_panel.const import (
     AlarmControlPanelEntityFeature,
@@ -64,6 +65,7 @@ class Ics2000AlarmControlPanel(IcsEntity, AlarmControlPanelEntity):
 
     def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
         super().__init__(coordinator, device, "-alarm-control", device_already_registered=True)
+        self._arming_error_seen = alarm_status_code(self.status) == 5
 
     @property
     def available(self) -> bool:
@@ -73,6 +75,30 @@ class Ics2000AlarmControlPanel(IcsEntity, AlarmControlPanelEntity):
     def alarm_state(self) -> AlarmControlPanelState | None:
         code = alarm_status_code(self.status)
         return PANEL_STATES.get(code) if code is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | bool | None]:
+        code = alarm_status_code(self.status)
+        return {
+            "state_code": code,
+            "arming_error": True if code == 5 else False if code in PANEL_STATES else None,
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        code = alarm_status_code(self.status) if self.coordinator.last_update_success else None
+        if code == 5 and not self._arming_error_seen:
+            self._arming_error_seen = True
+            persistent_notification.async_create(
+                self.hass,
+                "The hub reported an arming error. Check the KlikAanKlikUit app for details.",
+                title="KlikAanKlikUit: alarm failed to arm",
+                notification_id=f"{self.entity_id}_arming_error",
+            )
+        elif code in PANEL_STATES:
+            # Missing/unknown data should not cause a second alert for the same failure.
+            self._arming_error_seen = False
+        super()._handle_coordinator_update()
 
     def _check_pin(self, code: str | None) -> None:
         pin = self.coordinator.alarm_pin

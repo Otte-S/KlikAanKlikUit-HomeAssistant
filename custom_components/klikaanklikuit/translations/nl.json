@@ -73,7 +73,13 @@
   },
   "entity": {
     "alarm_control_panel": {
-      "alarm_control": { "name": "Alarmbediening" }
+      "alarm_control": {
+        "name": "Alarmbediening",
+        "state_attributes": {
+          "arming_error": { "name": "Fout bij inschakelen" },
+          "state_code": { "name": "Alarmstatuscode" }
+        }
+      }
     },
     "binary_sensor": {
       "alarm_accessory_battery_low": { "name": "Batterij bijna leeg" },
