@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .api import IcsDevice
-from .const import P1_DEVICE_TYPE
+from .const import ALARM_DEVICE_TYPE, P1_DEVICE_TYPE
 
 CATEGORY_LIGHT = "light"
 CATEGORY_DIMMER = "dimmer"
@@ -13,7 +13,7 @@ CATEGORY_ALARM = "alarm"
 CATEGORY_ALARM_ACCESSORY = "alarm_accessory"
 
 P1_TYPES = {P1_DEVICE_TYPE}
-ALARM_TYPES = {240}
+ALARM_TYPES = {ALARM_DEVICE_TYPE}
 ALARM_ACCESSORY_TYPES = {16, 17, 18, 20}
 ALARM_ACCESSORY_MODEL_NAMES = {
     16: "ARC remote",

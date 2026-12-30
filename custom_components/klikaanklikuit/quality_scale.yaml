@@ -2,7 +2,7 @@ rules:
   # Bronze
   action-setup:
     status: exempt
-    comment: This integration does not register Home Assistant actions.
+    comment: This integration uses standard platform actions and registers no custom actions.
   appropriate-polling: done
   brands: done
   common-modules: done
@@ -11,7 +11,7 @@ rules:
   dependency-transparency: done
   docs-actions:
     status: exempt
-    comment: This integration does not register Home Assistant actions.
+    comment: This integration uses standard platform actions and registers no custom actions.
   docs-conditions:
     status: exempt
     comment: This integration does not provide automation conditions.
@@ -32,7 +32,7 @@ rules:
   # Silver
   action-exceptions:
     status: exempt
-    comment: This integration does not register Home Assistant actions.
+    comment: This integration uses standard platform actions and registers no custom actions.
   config-entry-unloading: done
   docs-configuration-parameters: done
   docs-installation-parameters: done

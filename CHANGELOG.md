@@ -8,6 +8,7 @@
 - Include P1 and Alarm modules that omit the standard device info block.
 - Correct read-only alarm states using the official app: code 5 is an arming error and code 6 is an activated alarm.
 - Add read-only ARC accessory entities for contact, motion, low battery, connectivity, and tamper where supported. Accessories remain attached to the Alarm Module.
+- Add an opt-in, PIN-protected Alarm Module control panel for Arm Away and Disarm, with tracked gateway acknowledgements and observed-state polling.
 
 ## 3.0.1
 

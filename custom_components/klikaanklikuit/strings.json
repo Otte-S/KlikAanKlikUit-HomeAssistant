@@ -46,18 +46,35 @@
           "sleep": "Seconds between transmissions",
           "scan_interval": "Cloud status interval (seconds, at least 5)",
           "local_ip": "Hub IPv4 address (empty for automatic discovery)",
-          "swap_p1_tariffs": "Swap P1 high and low tariffs"
+          "swap_p1_tariffs": "Swap P1 high and low tariffs",
+          "enable_alarm_control": "Enable alarm controls",
+          "alarm_control_pin": "Home Assistant alarm PIN"
         },
         "data_description": {
-          "swap_p1_tariffs": "Enable if your meter reports the high and low tariffs opposite to the app. This swaps both consumption and production energy counters, but not live power."
+          "swap_p1_tariffs": "Enable if your meter reports the high and low tariffs opposite to the app. This swaps both consumption and production energy counters, but not live power.",
+          "enable_alarm_control": "Allow Home Assistant to arm and disarm the hub. This requires local access to the hub and a cloud connection.",
+          "alarm_control_pin": "Set a local PIN of 4–8 digits for both actions. Leave blank to keep the current PIN."
         }
       }
     },
     "error": {
-      "invalid_input": "Enter a valid IPv4 address, or leave it empty."
+      "invalid_input": "Enter a valid IPv4 address, or leave it empty.",
+      "invalid_alarm_pin": "Enter a PIN of 4–8 digits to enable alarm controls."
     }
   },
+  "exceptions": {
+    "alarm_control_disabled": { "message": "Alarm controls are disabled." },
+    "invalid_alarm_pin": { "message": "The Home Assistant alarm PIN is missing or incorrect." },
+    "alarm_lan_required": { "message": "Could not prepare the alarm request. Check the hub's local network connection or use the KlikAanKlikUit app." },
+    "alarm_command_busy": { "message": "An alarm request is already in progress. Use the KlikAanKlikUit app if you need to cancel immediately." },
+    "alarm_not_disarmed": { "message": "The hub did not confirm that the alarm is disarmed. Check the app before arming." },
+    "alarm_command_rejected": { "message": "The gateway rejected the alarm request. Check the state in the KlikAanKlikUit app." },
+    "alarm_command_unconfirmed": { "message": "The alarm request outcome is unknown. Check the KlikAanKlikUit app; Home Assistant did not resend it." }
+  },
   "entity": {
+    "alarm_control_panel": {
+      "alarm_control": { "name": "Alarm control" }
+    },
     "binary_sensor": {
       "alarm_accessory_battery_low": { "name": "Low battery" },
       "alarm_accessory_connected": { "name": "Connectivity" },

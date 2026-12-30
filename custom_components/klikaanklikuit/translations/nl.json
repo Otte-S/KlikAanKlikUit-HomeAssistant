@@ -46,18 +46,35 @@
           "sleep": "Seconden tussen verzendingen",
           "scan_interval": "Cloudstatus ophalen om de hoeveel seconden (minimaal 5)",
           "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)",
-          "swap_p1_tariffs": "Hoog en laag P1-tarief omwisselen"
+          "swap_p1_tariffs": "Hoog en laag P1-tarief omwisselen",
+          "enable_alarm_control": "Alarmbediening inschakelen",
+          "alarm_control_pin": "Alarmpincode voor Home Assistant"
         },
         "data_description": {
-          "swap_p1_tariffs": "Schakel dit in als je meter het hoge en lage tarief andersom rapporteert dan de app. Dit wisselt de energietellers voor verbruik en teruglevering om, maar verandert het actuele vermogen niet."
+          "swap_p1_tariffs": "Schakel dit in als je meter het hoge en lage tarief andersom rapporteert dan de app. Dit wisselt de energietellers voor verbruik en teruglevering om, maar verandert het actuele vermogen niet.",
+          "enable_alarm_control": "Laat Home Assistant het alarm in- en uitschakelen. Hiervoor zijn lokale toegang tot de hub en een cloudverbinding nodig.",
+          "alarm_control_pin": "Stel een lokale pincode van 4–8 cijfers in voor beide acties. Laat dit veld leeg om de huidige pincode te behouden."
         }
       }
     },
     "error": {
-      "invalid_input": "Vul een geldig IPv4-adres in of laat het veld leeg."
+      "invalid_input": "Vul een geldig IPv4-adres in of laat het veld leeg.",
+      "invalid_alarm_pin": "Vul een pincode van 4–8 cijfers in om alarmbediening in te schakelen."
     }
   },
+  "exceptions": {
+    "alarm_control_disabled": { "message": "Alarmbediening is uitgeschakeld." },
+    "invalid_alarm_pin": { "message": "De alarmpincode voor Home Assistant ontbreekt of is onjuist." },
+    "alarm_lan_required": { "message": "Het alarmcommando kon niet worden voorbereid. Controleer de lokale verbinding met de hub of gebruik de KlikAanKlikUit-app." },
+    "alarm_command_busy": { "message": "Er loopt al een alarmcommando. Gebruik de KlikAanKlikUit-app als je direct moet annuleren." },
+    "alarm_not_disarmed": { "message": "De hub bevestigde niet dat het alarm uitgeschakeld is. Controleer de app voordat je het inschakelt." },
+    "alarm_command_rejected": { "message": "De hub heeft het alarmcommando geweigerd. Controleer de status in de KlikAanKlikUit-app." },
+    "alarm_command_unconfirmed": { "message": "De uitkomst van het alarmcommando is onbekend. Controleer de KlikAanKlikUit-app; Home Assistant heeft het commando niet opnieuw verstuurd." }
+  },
   "entity": {
+    "alarm_control_panel": {
+      "alarm_control": { "name": "Alarmbediening" }
+    },
     "binary_sensor": {
       "alarm_accessory_battery_low": { "name": "Batterij bijna leeg" },
       "alarm_accessory_connected": { "name": "Verbinding" },

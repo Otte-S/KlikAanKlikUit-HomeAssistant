@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import socket
 import struct
 from dataclasses import dataclass
@@ -16,12 +17,15 @@ import aiohttp
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from .const import P1_DEVICE_TYPE
+from .const import ALARM_DEVICE_TYPE, P1_DEVICE_TYPE
+from .tracked_gateway import HEADER_SIZE, TrackingError, TrackingRejected, submit_and_confirm
 
 _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://trustsmartcloud2.com/ics2000_api"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
+DEVICE_INFO_TYPE = 16
+ALARM_COMMAND_DEADLINE = 20
 DISCOVERY_PACKET = bytes.fromhex(
     "010003ffffffffffffca000000010400044795000401040004000400040000000000000000020000003000"
 )
@@ -33,6 +37,23 @@ class IcsError(Exception):
 
 class IcsAuthError(IcsError):
     pass
+
+
+class IcsAlarmUnavailable(IcsError):
+    """The alarm command could not be prepared; nothing was submitted."""
+
+
+class IcsAlarmRejected(IcsError):
+    """The cloud or gateway reported rejection."""
+
+
+class IcsAlarmUnconfirmed(IcsError):
+    """The command outcome is unknown; do not retry automatically."""
+
+
+def alarm_status_code(status: list[object]) -> int | None:
+    """Read the reported alarm state, never the command slot."""
+    return status[0] if status and type(status[0]) is int else None
 
 
 def normalize_mac(value: str) -> str:
@@ -57,7 +78,22 @@ def decrypt_json(value: str, key: bytes) -> dict[str, Any]:
     return decoded
 
 
-def build_command(mac: str, key: bytes, entity: int, function: int, value: int) -> bytes:
+def build_command(
+    mac: str,
+    key: bytes,
+    entity: int,
+    function: int,
+    value: int,
+    *,
+    home_versions: tuple[int, ...] | None = None,
+    magic_number: int = 653213,
+) -> bytes:
+    """Encode a command without sending it; omitted versions preserve the legacy header."""
+    if home_versions is not None and (
+        len(home_versions) != 8
+        or any(type(version) is not int or not 0 <= version <= 0xFFFF for version in home_versions)
+    ):
+        raise ValueError("Expected eight unsigned 16-bit home version counters")
     payload = json.dumps(
         {"module": {"id": entity, "function": function, "value": value}},
         separators=(",", ":"),
@@ -67,10 +103,12 @@ def build_command(mac: str, key: bytes, entity: int, function: int, value: int) 
     iv = os.urandom(16)
     encryptor = Cipher(algorithms.AES(key), modes.CBC(iv)).encryptor()
     encrypted = iv + encryptor.update(padded) + encryptor.finalize()
-    header = bytearray(43)
+    header = bytearray(HEADER_SIZE)
     header[0], header[2] = 1, 128
     header[3:9] = bytes.fromhex(normalize_mac(mac))
-    struct.pack_into("<I", header, 9, 653213)
+    struct.pack_into("<I", header, 9, magic_number)
+    if home_versions is not None:
+        struct.pack_into("<8H", header, 13, *home_versions)
     struct.pack_into("<I", header, 29, entity)
     struct.pack_into("<H", header, 41, len(encrypted))
     return bytes(header) + encrypted
@@ -174,7 +212,7 @@ class IcsClient:
                 device_type = int(module.get("device", -1))
                 # Energy and alarm modules can omit the usual info block but
                 # still expose readable function status through entity.php.
-                if "info" not in module and device_type not in (P1_DEVICE_TYPE, 240):
+                if "info" not in module and device_type not in (P1_DEVICE_TYPE, ALARM_DEVICE_TYPE):
                     continue
                 smd_info = module.get("smd_info")
                 if not isinstance(smd_info, dict):
@@ -277,6 +315,85 @@ class IcsClient:
                             return
         except OSError, TimeoutError:
             return
+
+    async def _async_get_home_versions(self, mac: bytes) -> tuple[int, ...]:
+        """Ask the same hub for fresh versions using a read-only LAN query."""
+        ip = self.local_ip
+        if not ip:
+            raise IcsAlarmUnavailable("No local hub address for alarm commands")
+        request = bytearray(HEADER_SIZE)
+        request[0], request[2] = 1, DEVICE_INFO_TYPE
+        request[3:9] = mac
+        struct.pack_into("<I", request, 9, secrets.randbits(32))
+        loop = asyncio.get_running_loop()
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.setblocking(False)
+                async with asyncio.timeout(3):
+                    await loop.sock_sendto(sock, request, (ip, 2012))
+                    while True:
+                        frame, address = await loop.sock_recvfrom(sock, 2048)
+                        if (
+                            address[0] != ip
+                            or len(frame) <= HEADER_SIZE
+                            or frame[2] != DEVICE_INFO_TYPE
+                            or frame[3:9] != mac
+                            or len(frame) != HEADER_SIZE + struct.unpack_from("<H", frame, 41)[0]
+                        ):
+                            continue
+                        versions = struct.unpack_from("<8H", frame, 13)
+                        if any(versions):
+                            return versions
+        except (OSError, TimeoutError) as err:
+            raise IcsAlarmUnavailable("Could not read fresh alarm versions over LAN") from err
+
+    def _check_alarm_module(self, entity_id: int) -> None:
+        if not any(d.id == entity_id and d.device_type == ALARM_DEVICE_TYPE for d in self.devices):
+            raise IcsAlarmUnavailable("Alarm module is not in the latest inventory")
+
+    async def async_get_alarm_status(self, entity_id: int) -> list[object]:
+        """Read only the alarm, leaving the other devices on their normal schedule."""
+        self._check_alarm_module(entity_id)
+        return (await self._async_get_batched_statuses([entity_id])).get(entity_id, [])
+
+    async def async_send_alarm(self, entity_id: int, *, arm: bool) -> None:
+        """Send one versioned Alarm command and require a matching cloud ACK."""
+        self._check_alarm_module(entity_id)
+        if self._key is None:
+            raise IcsAlarmUnavailable("Hub is not authenticated")
+        mac = bytes.fromhex(self.mac)
+        versions = await self._async_get_home_versions(mac)
+        command = build_command(
+            self.mac,
+            self._key,
+            entity_id,
+            15,
+            38 if arm else 39,
+            home_versions=versions,
+            magic_number=secrets.randbits(32),
+        )
+
+        async def submit() -> object:
+            self.last_command_transport = "cloud"
+            return await self._request("command.php?action=add", command=command.hex())
+
+        async def check(ticket: int) -> object:
+            try:
+                return await self._request("command.php?action=hex-check", command_id=str(ticket))
+            except IcsAuthError:
+                # The command was already queued; an auth error here does not undo it.
+                raise IcsAlarmUnconfirmed("Alarm command outcome is unknown") from None
+
+        try:
+            await submit_and_confirm(
+                submit, check, expected_mac=mac, deadline_seconds=ALARM_COMMAND_DEADLINE
+            )
+        except IcsAuthError:
+            raise
+        except TrackingRejected as err:
+            raise IcsAlarmRejected(str(err)) from err
+        except (IcsError, TrackingError) as err:
+            raise IcsAlarmUnconfirmed("Alarm command outcome is unknown") from err
 
     async def async_send(
         self,

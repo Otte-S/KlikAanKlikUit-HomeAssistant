@@ -6,7 +6,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.klikaanklikuit.api import IcsAuthError, IcsError
-from custom_components.klikaanklikuit.const import DOMAIN
+from custom_components.klikaanklikuit.const import CONF_ALARM_PIN, CONF_ENABLE_ALARM_CONTROL, DOMAIN
 
 DATA = {"mac": "00:11:22:33:44:55", "email": "e@example.com", "password": "secret", "local_ip": ""}
 
@@ -63,6 +63,36 @@ async def test_options_flow_uses_readonly_config_entry_and_can_clear_setup_ip(ha
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["local_ip"] == ""
+    assert entry.options[CONF_ENABLE_ALARM_CONTROL] is False
+
+
+@pytest.mark.parametrize("pin", ["", "abcde", "123", "１２３４", "123456789"])
+async def test_enabling_alarm_control_requires_a_valid_pin(hass, pin):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, version=2)
+    entry.add_to_hass(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: pin}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_ALARM_PIN: "invalid_alarm_pin"}
+    assert CONF_ENABLE_ALARM_CONTROL not in entry.options
+
+
+async def test_alarm_options_keep_pin_when_enabled_and_clear_it_when_disabled(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, version=2)
+    entry.add_to_hass(hass)
+    for enabled, pin in [(True, "01234"), (True, ""), (False, "")]:
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: enabled, CONF_ALARM_PIN: pin}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert entry.options[CONF_ENABLE_ALARM_CONTROL] is enabled
+        if enabled:
+            assert entry.options[CONF_ALARM_PIN] == "01234"
+        else:
+            assert CONF_ALARM_PIN not in entry.options
 
 
 async def test_reconfigure_flow_updates_config_in_place(hass):

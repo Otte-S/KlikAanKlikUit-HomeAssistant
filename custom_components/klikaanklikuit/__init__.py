@@ -21,7 +21,13 @@ from .device_classifier import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.LIGHT, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS = [
+    Platform.LIGHT,
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.ALARM_CONTROL_PANEL,
+]
 type IcsConfigEntry = ConfigEntry[Ics2000Coordinator]
 
 

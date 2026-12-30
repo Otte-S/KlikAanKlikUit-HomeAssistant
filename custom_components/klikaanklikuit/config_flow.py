@@ -12,9 +12,12 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_EMAIL, CONF_MAC, CONF_PASSWORD
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import IcsAuthError, IcsClient, IcsError, normalize_ip, normalize_mac
 from .const import (
+    CONF_ALARM_PIN,
+    CONF_ENABLE_ALARM_CONTROL,
     CONF_LOCAL_IP,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
@@ -24,6 +27,7 @@ from .const import (
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
     DOMAIN,
+    valid_alarm_pin,
 )
 
 USER_SCHEMA = vol.Schema(
@@ -150,14 +154,22 @@ class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
 class Ics2000OptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        options = self.config_entry.options
         if user_input is not None:
             try:
                 user_input[CONF_LOCAL_IP] = normalize_ip(user_input.get(CONF_LOCAL_IP, ""))
             except ValueError:
                 errors["base"] = "invalid_input"
+            if user_input.get(CONF_ENABLE_ALARM_CONTROL):
+                pin = user_input.get(CONF_ALARM_PIN) or options.get(CONF_ALARM_PIN)
+                if valid_alarm_pin(pin):
+                    user_input[CONF_ALARM_PIN] = pin
+                else:
+                    errors[CONF_ALARM_PIN] = "invalid_alarm_pin"
             else:
+                user_input.pop(CONF_ALARM_PIN, None)
+            if not errors:
                 return self.async_create_entry(title="", data=user_input)
-        options = self.config_entry.options
         schema = vol.Schema(
             {
                 vol.Optional(CONF_TRIES, default=options.get(CONF_TRIES, DEFAULT_TRIES)): vol.All(
@@ -179,6 +191,12 @@ class Ics2000OptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_SWAP_P1_TARIFFS, default=options.get(CONF_SWAP_P1_TARIFFS, False)
                 ): bool,
+                vol.Optional(
+                    CONF_ENABLE_ALARM_CONTROL, default=options.get(CONF_ENABLE_ALARM_CONTROL, False)
+                ): bool,
+                vol.Optional(CONF_ALARM_PIN): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

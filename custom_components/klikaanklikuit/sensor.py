@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import IcsConfigEntry
-from .api import IcsDevice
+from .api import IcsDevice, alarm_status_code
 from .const import CONF_SWAP_P1_TARIFFS
 from .coordinator import Ics2000Coordinator
 from .device_classifier import (
@@ -198,8 +198,7 @@ class Ics2000AlarmSensor(IcsEntity, SensorEntity):
 
     @property
     def _state_code(self) -> int | None:
-        status = self.status
-        return status[0] if status and type(status[0]) is int else None
+        return alarm_status_code(self.status)
 
     @property
     def native_value(self) -> str | None:

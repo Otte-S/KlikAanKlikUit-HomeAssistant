@@ -10,6 +10,9 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from custom_components.klikaanklikuit.api import (
     BASE_URL,
+    IcsAlarmRejected,
+    IcsAlarmUnavailable,
+    IcsAlarmUnconfirmed,
     IcsAuthError,
     IcsClient,
     IcsDevice,
@@ -255,11 +258,103 @@ def test_command_has_compatible_header_and_encrypted_payload():
     assert packet[0] == 1 and packet[2] == 128
     assert packet[3:9] == bytes.fromhex(MAC)
     assert struct.unpack_from("<I", packet, 9)[0] == 653213
+    assert packet[13:29] == bytes(16)
     assert struct.unpack_from("<I", packet, 29)[0] == 12345
     assert struct.unpack_from("<H", packet, 41)[0] == len(packet[43:])
     assert decrypt_json(base64.b64encode(packet[43:]).decode(), KEY) == {
         "module": {"id": 12345, "function": 4, "value": 127}
     }
+
+
+@pytest.mark.parametrize("versions", [(0,) * 7, (0,) * 9, (0,) * 7 + (-1,), (0,) * 7 + (65536,)])
+def test_command_rejects_invalid_home_versions(versions):
+    with pytest.raises(ValueError, match="eight unsigned 16-bit home version counters"):
+        build_command(MAC, KEY, 12345, 4, 127, home_versions=versions)
+
+
+@pytest.mark.parametrize("arm,value", [(True, 38), (False, 39)])
+async def test_alarm_sends_one_versioned_cloud_command_and_checks_its_ticket(
+    aioclient_mock, arm, value
+):
+    url = BASE_URL + "/command.php"
+    mac = bytes.fromhex(MAC)
+    versions = (9, 8, 7, 6, 5, 4, 3, 2)
+    info_reply = (
+        b"\x02\x00\x10"
+        + mac
+        + bytes(4)
+        + struct.pack("<8H", *versions)
+        + bytes(12)
+        + b"\x01\x00\xab"
+    )
+    ack = (b"\x02\x00\xfc" + mac + bytes(34)).hex()
+    aioclient_mock.post(url, params={"action": "add"}, json=["123"])
+    aioclient_mock.post(url, params={"action": "hex-check"}, json=["confirmed", ack])
+    loop = asyncio.get_running_loop()
+    async with aioclient_mock.create_session(loop) as session:
+        client = IcsClient(session, MAC, "e", "p", "10.0.0.2")
+        client._key = KEY
+        client.devices = [IcsDevice(42, "Alarm Module", 240)]
+        with (
+            patch("custom_components.klikaanklikuit.api.socket.socket"),
+            patch.object(loop, "sock_sendto", AsyncMock()) as sendto,
+            patch.object(
+                loop, "sock_recvfrom", AsyncMock(return_value=(info_reply, ("10.0.0.2", 2012)))
+            ),
+        ):
+            await client.async_send_alarm(42, arm=arm)
+        assert client.last_command_transport == "cloud"
+
+    sendto.assert_awaited_once()
+    # The only LAN datagram requests information, not an alarm state change.
+    request = sendto.await_args.args[1]
+    assert len(request) == 43 and request[2] == 16
+    submit, check = aioclient_mock.mock_calls
+    packet = bytes.fromhex(submit[2]["command"])
+    assert struct.unpack_from("<8H", packet, 13) == versions
+    assert decrypt_json(base64.b64encode(packet[43:]).decode(), KEY) == {
+        "module": {"id": 42, "function": 15, "value": value}
+    }
+    assert check[2]["command_id"] == "123"
+
+
+@pytest.mark.parametrize("local_ip,device_type", [("", 240), ("10.0.0.2", 20)])
+async def test_alarm_refuses_to_submit_without_lan_or_a_known_alarm(
+    aioclient_mock, local_ip, device_type
+):
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p", local_ip)
+        client._key = KEY
+        client.devices = [IcsDevice(42, "Device", device_type)]
+        with pytest.raises(IcsAlarmUnavailable):
+            await client.async_send_alarm(42, arm=False)
+    assert not aioclient_mock.mock_calls
+
+
+@pytest.mark.parametrize(
+    "reply,error",
+    [
+        (["rejected"], IcsAlarmRejected),
+        (["timeout"], IcsAlarmUnconfirmed),
+        (["confirmed"], IcsAlarmUnconfirmed),
+    ],
+)
+async def test_alarm_does_not_retry_a_rejected_or_unconfirmed_cloud_request(
+    aioclient_mock, reply, error
+):
+    url = BASE_URL + "/command.php"
+    aioclient_mock.post(url, params={"action": "add"}, json=[123])
+    aioclient_mock.post(url, params={"action": "hex-check"}, json=reply)
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p", "10.0.0.2")
+        client._key = KEY
+        client.devices = [IcsDevice(42, "Alarm Module", 240)]
+        with (
+            patch.object(client, "_async_get_home_versions", AsyncMock(return_value=(1,) * 8)),
+            pytest.raises(error),
+        ):
+            await client.async_send_alarm(42, arm=False)
+    assert len(aioclient_mock.mock_calls) == 2
 
 
 async def test_successful_local_send_records_route(aioclient_mock):

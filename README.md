@@ -32,7 +32,7 @@ In Home Assistant, go to **Settings > Devices & services**, open the KlikAanKlik
 | Gong, type 13 | Button | Send a chime command |
 | Temperature and humidity, type 46 | Two sensors | Temperature and relative humidity |
 | P1 meter, type 238 | Six sensors | Consumed/produced energy by tariff (kWh) and live consumption/production (W) |
-| Alarm module, type 240 | Read-only enum sensor | Disarmed, checking sensors, exit delay, armed, arming error, and alarm triggered |
+| Alarm module, type 240 | Read-only enum sensor; optional alarm control panel | Alarm states; Arm Away and Disarm if enabled |
 | ARC remote, type 16 | Diagnostic binary sensor | Low battery |
 | ARC contact sensor, type 17 | Binary sensors | Open/closed, low battery, and connectivity |
 | ARC motion sensor, type 18 | Binary sensors | Motion, low battery, connectivity, and tamper |
@@ -65,9 +65,15 @@ mode: single
 
 ### Alarm-state monitoring
 
-The integration cannot arm, disarm, or activate the siren. Codes 1–4 have been observed live. The KlikAanKlikUit 5.1.2 app identifies code 5 as **arming error** and code 6 as **alarm triggered**; neither has been observed live.
+The Alarm state sensor is always read-only. Codes 1–4 have been observed live. The KlikAanKlikUit 5.1.2 app identifies code 5 as **arming error** and code 6 as **alarm triggered**; neither has been observed live.
 
 ARC accessories appear under **Connected devices** on the Alarm Module. On accessories that report connectivity, readings other than connectivity are shown as unknown when the hub reports them offline or hasn't reported their connection state. Battery status is a low-battery flag, not a percentage. These entities use polled cloud snapshots: short motion or tamper events may be missed, and offline status can be delayed. Don't use these readings for safety-critical automations.
+
+### Optional alarm controls
+
+Open the integration's **Configure** menu, enable **Alarm controls**, and set a **Home Assistant alarm PIN** (4–8 digits). The panel appears on the Alarm Module and supports **Arm Away** and **Disarm** only. The PIN is required for both actions; it is stored with the HA integration options and is not sent to the hub. Protect your HA configuration and backups, and keep the official app available as a fallback.
+
+Alarm commands require both LAN access to the hub and a cloud connection. HA reads fresh versions locally, sends one cloud request, and checks for a gateway acknowledgement. It speeds up polling of the alarm temporarily after a command without speeding up P1 and other device polling. The panel shows **Arming** during sensor checks and walkout, and reports **Armed Away** or **Disarmed** only when the hub reports that state. If a command is pending, rejected, or its outcome is unknown, check the app. HA does not automatically resend alarm commands. There are no siren controls or alternate arming modes.
 
 ### Doorbells and remote controls
 
@@ -95,6 +101,8 @@ Open the integration's **Configure** menu to change polling and local-network op
 | --- | --- | --- |
 | Cloud status interval | 30 seconds | Time between cloud status polls, including P1 reads; minimum 5 seconds |
 | Swap P1 high and low tariffs | Off | Swap the high/low consumption and production energy counters |
+| Enable alarm controls | Off | Show the Alarm Module control panel; requires a valid PIN |
+| Home Assistant alarm PIN | Not set | PIN local to HA; leave blank when editing to keep the current PIN. Turning controls off clears it. |
 | Hub IPv4 address | Automatic | Leave empty to discover the hub on the local network |
 | Transmissions per command | 1 | Repeat the same command up to 5 times for RF reception |
 | Seconds between transmissions | 3 | Delay between repeated transmissions |
@@ -126,10 +134,14 @@ Download diagnostics from **Settings > Devices & services > KlikAanKlikUit > Dow
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 .venv/bin/pytest
-.venv/bin/mypy --strict custom_components/klikaanklikuit
-.venv/bin/ruff check custom_components tests
-.venv/bin/ruff format --check custom_components tests
+.venv/bin/mypy --strict custom_components/klikaanklikuit tools
+.venv/bin/ruff check custom_components tests tools
+.venv/bin/ruff format --check custom_components tests tools
 ```
+
+The [offline alarm rehearsal](tests/test_alarm_control_mock.py) checks versioned Arm and Disarm packets against the format used by the 5.1.2 app. It exercises [cloud command tracking](custom_components/klikaanklikuit/tracked_gateway.py), which requires an ACK from the expected hub for the submitted ticket and never automatically resubmits. Cancellation still requires a separate disarmed status reading. A standalone live test confirmed that Arm starts the sequence and Disarm cancels walkout; the tests themselves use no real credentials or network connections.
+
+The app copies eight home-wide version counters from gateway message headers into its control messages. These differ from the per-entity versions in cloud inventory and status calls. Alarm control uses a read-only LAN device-info query to read the counters before each command. Given a binary reply, `python3 tools/inspect_gateway_versions.py reply.bin` decodes those counters without sending anything or inspecting the payload. Light and gong commands use the original sender.
 
 GitHub Actions runs the regression suite, strict typing, Hassfest and HACS validation. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
 
