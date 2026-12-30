@@ -17,6 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import IcsConfigEntry
 from .api import IcsDevice
+from .const import CONF_SWAP_P1_TARIFFS
 from .coordinator import Ics2000Coordinator
 from .device_classifier import (
     CATEGORY_ALARM,
@@ -27,13 +28,14 @@ from .device_classifier import (
 from .entity import IcsEntity
 
 P1_FIELDS = {
-    "energy_consumed_high_tariff": (0, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
-    "energy_consumed_low_tariff": (1, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
-    "energy_produced_high_tariff": (2, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
-    "energy_produced_low_tariff": (3, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_consumed_high_tariff": (1, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_consumed_low_tariff": (0, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_produced_high_tariff": (3, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
+    "energy_produced_low_tariff": (2, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
     "power_consumption": (4, 1, SensorDeviceClass.POWER, UnitOfPower.WATT),
     "power_production": (5, 1, SensorDeviceClass.POWER, UnitOfPower.WATT),
 }
+P1_SWAPPED_TARIFF_INDICES = {0: 1, 1: 0, 2: 3, 3: 2}
 
 ALARM_STATES = {
     1: "disarmed",
@@ -50,6 +52,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     known_device_ids: set[int] = set()
+    swap_p1_tariffs = entry.options.get(CONF_SWAP_P1_TARIFFS, False)
 
     @callback
     def add_new_devices() -> None:
@@ -63,7 +66,10 @@ async def async_setup_entry(
                     Ics2000Sensor(coordinator, device, kind) for kind in ("temperature", "humidity")
                 )
             elif category == CATEGORY_P1:
-                entities.extend(Ics2000P1Sensor(coordinator, device, kind) for kind in P1_FIELDS)
+                entities.extend(
+                    Ics2000P1Sensor(coordinator, device, kind, swap_tariffs=swap_p1_tariffs)
+                    for kind in P1_FIELDS
+                )
             elif category == CATEGORY_ALARM:
                 entities.append(Ics2000AlarmSensor(coordinator, device))
             else:
@@ -142,10 +148,12 @@ class Ics2000Sensor(IcsEntity, SensorEntity):
 class Ics2000P1Sensor(IcsEntity, SensorEntity):
     """P1 tariff counter or live power measurement."""
 
-    def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice, kind: str) -> None:
+    def __init__(
+        self, coordinator: Ics2000Coordinator, device: IcsDevice, kind: str, *, swap_tariffs: bool
+    ) -> None:
         index, divisor, device_class, unit = P1_FIELDS[kind]
         super().__init__(coordinator, device, f"-p1-{kind}")
-        self._index = index
+        self._index = P1_SWAPPED_TARIFF_INDICES.get(index, index) if swap_tariffs else index
         self._divisor = divisor
         self._attr_translation_key = f"p1_{kind}"
         self._attr_device_class = device_class

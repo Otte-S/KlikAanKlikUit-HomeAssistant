@@ -4,6 +4,7 @@ CONF_TRIES = "tries"
 CONF_SLEEP = "sleep"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_LOCAL_IP = "local_ip"
+CONF_SWAP_P1_TARIFFS = "swap_p1_tariffs"
 
 DEFAULT_TRIES = 1
 DEFAULT_SLEEP = 3
@@ -13,3 +14,4 @@ DEFAULT_SCAN_INTERVAL = 30
 
 MANUFACTURER = "KlikAanKlikUit / Trust"
 MODEL_HUB = "ICS-2000"
+P1_DEVICE_TYPE = 238

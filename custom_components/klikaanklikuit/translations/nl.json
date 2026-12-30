@@ -45,7 +45,11 @@
           "tries": "Verzendingen per commando",
           "sleep": "Seconden tussen verzendingen",
           "scan_interval": "Cloudstatus ophalen om de hoeveel seconden (minimaal 5)",
-          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)"
+          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)",
+          "swap_p1_tariffs": "Hoog en laag P1-tarief omwisselen"
+        },
+        "data_description": {
+          "swap_p1_tariffs": "Schakel dit in als je meter het hoge en lage tarief andersom rapporteert dan de app. Dit wisselt de energietellers voor verbruik en teruglevering om, maar verandert het actuele vermogen niet."
         }
       }
     },

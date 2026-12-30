@@ -4,6 +4,7 @@ import asyncio
 import base64
 import ipaddress
 import json
+import logging
 import os
 import re
 import socket
@@ -14,6 +15,10 @@ from typing import Any, Literal
 import aiohttp
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+from .const import P1_DEVICE_TYPE
+
+_LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://trustsmartcloud2.com/ics2000_api"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
@@ -169,7 +174,7 @@ class IcsClient:
                 device_type = int(module.get("device", -1))
                 # Energy and alarm modules can omit the usual info block but
                 # still expose readable function status through entity.php.
-                if "info" not in module and device_type not in (238, 240):
+                if "info" not in module and device_type not in (P1_DEVICE_TYPE, 240):
                     continue
                 smd_info = module.get("smd_info")
                 if not isinstance(smd_info, dict):
@@ -188,7 +193,45 @@ class IcsClient:
         return devices
 
     async def async_get_statuses(self) -> dict[int, list[object]]:
-        ids = [device.id for device in self.devices]
+        """Poll P1 directly; the batched endpoint can return stale power readings."""
+        ids = [device.id for device in self.devices if device.device_type != P1_DEVICE_TYPE]
+        p1_ids = [device.id for device in self.devices if device.device_type == P1_DEVICE_TYPE]
+        statuses = await self._async_get_batched_statuses(ids)
+        p1_error: IcsError | None = None
+        for entity_id in p1_ids:
+            try:
+                statuses[entity_id] = await self._async_get_p1_status(entity_id)
+            except IcsAuthError:
+                raise
+            except IcsError as err:
+                p1_error = err
+                _LOGGER.debug("Could not refresh P1 status: %s", err)
+        if not ids and not statuses and p1_error is not None:
+            raise p1_error
+        return statuses
+
+    async def _async_get_p1_status(self, entity_id: int) -> list[object]:
+        result = await self._request("entity.php", action="check", entity_id=str(entity_id))
+        # The response is [data version, data, status version, status].
+        if (
+            self._key is None
+            or not isinstance(result, list)
+            or len(result) != 4
+            or not isinstance(result[3], str)
+        ):
+            raise IcsError("Cloud returned an invalid P1 status response")
+        try:
+            module = decrypt_json(result[3], self._key)["module"]
+            if not isinstance(module, dict) or int(module.get("id", entity_id)) != entity_id:
+                raise ValueError
+            functions = module["functions"]
+            if not isinstance(functions, list) or not functions:
+                raise ValueError
+        except (KeyError, TypeError, ValueError) as err:
+            raise IcsError("Could not decode P1 status") from err
+        return functions
+
+    async def _async_get_batched_statuses(self, ids: list[int]) -> dict[int, list[object]]:
         if not ids:
             return {}
         result = await self._request(

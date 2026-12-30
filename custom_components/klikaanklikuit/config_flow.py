@@ -18,6 +18,7 @@ from .const import (
     CONF_LOCAL_IP,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
+    CONF_SWAP_P1_TARIFFS,
     CONF_TRIES,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLEEP,
@@ -175,6 +176,9 @@ class Ics2000OptionsFlow(OptionsFlow):
                         CONF_LOCAL_IP, self.config_entry.data.get(CONF_LOCAL_IP, "")
                     ),
                 ): str,
+                vol.Optional(
+                    CONF_SWAP_P1_TARIFFS, default=options.get(CONF_SWAP_P1_TARIFFS, False)
+                ): bool,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

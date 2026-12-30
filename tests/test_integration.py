@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -13,7 +14,7 @@ from custom_components.klikaanklikuit import (
     async_remove_config_entry_device,
 )
 from custom_components.klikaanklikuit.api import IcsAuthError, IcsDevice, IcsError
-from custom_components.klikaanklikuit.const import DOMAIN
+from custom_components.klikaanklikuit.const import CONF_SWAP_P1_TARIFFS, DOMAIN
 from custom_components.klikaanklikuit.coordinator import DEVICE_REFRESH_INTERVAL
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
@@ -44,10 +45,10 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     assert hass.states.get("binary_sensor.contact").state == "on"
     alarm_state = next(entity for entity in entities if "-alarm-state" in entity.unique_id)
     expected_p1_values = {
-        "energy_consumed_high_tariff": "1139.225",
-        "energy_consumed_low_tariff": "1837.881",
-        "energy_produced_high_tariff": "1640.166",
-        "energy_produced_low_tariff": "644.397",
+        "energy_consumed_high_tariff": "1837.881",
+        "energy_consumed_low_tariff": "1139.225",
+        "energy_produced_high_tariff": "644.397",
+        "energy_produced_low_tariff": "1640.166",
         "power_consumption": "698.0",
         "power_production": "0.0",
     }
@@ -63,6 +64,37 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     route_state = hass.states.get(route.entity_id)
     assert route_state.state == "local_udp_preferred"
     assert route_state.attributes["last_command_transport"] == "not_used"
+
+
+async def test_swapping_p1_tariffs_preserves_entity_ids_and_live_power(hass, mock_client):
+    entry = await setup(hass)
+    registry = er.async_get(hass)
+    entity_ids = {
+        entity.unique_id.split("-p1-", 1)[1]: entity.entity_id
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if "-p1-" in entity.unique_id
+    }
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_SWAP_P1_TARIFFS: True}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_SWAP_P1_TARIFFS] is True
+    expected = {
+        "energy_consumed_high_tariff": ("1139.225", 0),
+        "energy_consumed_low_tariff": ("1837.881", 1),
+        "energy_produced_high_tariff": ("1640.166", 2),
+        "energy_produced_low_tariff": ("644.397", 3),
+        "power_consumption": ("698.0", 4),
+        "power_production": ("0.0", 5),
+    }
+    for key, (value, index) in expected.items():
+        state = hass.states.get(entity_ids[key])
+        assert state.state == value
+        assert state.attributes["function_index"] == index
 
 
 async def test_alarm_accessories_are_registered_under_alarm_module(hass, mock_client):

@@ -45,7 +45,11 @@
           "tries": "Transmissions per command",
           "sleep": "Seconds between transmissions",
           "scan_interval": "Cloud status interval (seconds, at least 5)",
-          "local_ip": "Hub IPv4 address (empty for automatic discovery)"
+          "local_ip": "Hub IPv4 address (empty for automatic discovery)",
+          "swap_p1_tariffs": "Swap P1 high and low tariffs"
+        },
+        "data_description": {
+          "swap_p1_tariffs": "Enable if your meter reports the high and low tariffs opposite to the app. This swaps both consumption and production energy counters, but not live power."
         }
       }
     },

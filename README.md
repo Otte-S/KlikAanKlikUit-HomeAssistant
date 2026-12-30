@@ -44,7 +44,7 @@ Color, color temperature, covers and unknown device types are not exposed as con
 
 ### Energy monitoring
 
-Add the P1 meter's four tariff energy sensors to the Home Assistant Energy dashboard. The live consumption and production sensors report power in watts and can be used for dashboards or threshold automations.
+Add the P1 meter's four tariff energy sensors to the Home Assistant Energy dashboard. The default mapping follows the KlikAanKlikUit app. If your meter reports high and low the other way round, turn on **Swap P1 high and low tariffs** in the integration's **Configure** menu. This changes which counters the existing entities read; it doesn't rewrite stored history. The live consumption and production sensors report power in watts and are unaffected.
 
 For example, notify when live consumption rises above 3.5 kW. Replace the example entity ID with the one created for your meter:
 
@@ -79,7 +79,7 @@ If no local address is available, commands go through the cloud. A local socket 
 
 The hub device has a **Command route** diagnostic sensor. **Local UDP preferred** means a local address is configured or discovered; **Cloud only** means it is not. The `last_command_transport` attribute records the route used for the most recent command (`local_udp`, `cloud`, or `not_used`). This reports routing, not confirmed delivery.
 
-Status always comes from the cloud, in one request for all devices per polling cycle. After a command, the light briefly shows the requested state while waiting for the cloud. During a cloud outage, local light and gong commands remain available after a successful initial setup. Light states are marked as assumed until cloud updates resume; sensors become unavailable.
+Status always comes from the cloud. Each polling cycle uses one batch request for regular devices and a separate read-only `check` request for each P1 meter, because the batch endpoint can return stale live power readings. After a command, the light briefly shows the requested state while waiting for the cloud. During a cloud outage, local light and gong commands remain available after a successful initial setup. Light states are marked as assumed until cloud updates resume; sensors become unavailable.
 
 ## Options
 
@@ -89,7 +89,8 @@ Open the integration's **Configure** menu to change polling and local-network op
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| Cloud status interval | 30 seconds | One request for all device statuses; minimum 5 seconds |
+| Cloud status interval | 30 seconds | Time between cloud status polls, including P1 reads; minimum 5 seconds |
+| Swap P1 high and low tariffs | Off | Swap the high/low consumption and production energy counters |
 | Hub IPv4 address | Automatic | Leave empty to discover the hub on the local network |
 | Transmissions per command | 1 | Repeat the same command up to 5 times for RF reception |
 | Seconds between transmissions | 3 | Delay between repeated transmissions |

@@ -177,6 +177,67 @@ async def test_statuses_are_batched_and_match_ids_independent_of_response_order(
     assert json.loads(aioclient_mock.mock_calls[0][2]["entity_id"]) == [1, 2, 3]
 
 
+def mock_entity_responses(aioclient_mock, *payloads):
+    # Both POST actions use the same URL, so supply a response for each call.
+    responses = []
+    for body in payloads:
+        response = MagicMock(status=200, exc=None, json=AsyncMock(return_value=body))
+        response.__aenter__.return_value = response
+        responses.append(response)
+    aioclient_mock.post(BASE_URL + "/entity.php", side_effect=AsyncMock(side_effect=responses))
+
+
+async def test_live_p1_status_uses_check_each_poll_not_the_batched_snapshot(aioclient_mock):
+    samples = [[1000, 2000, 3000, 4000, 698, 0], [1000, 2000, 3000, 4000, 0, 155]]
+    batch = [{"id": 1, "status": encrypted({"module": {"functions": [1]}})}]
+    responses = []
+    for functions in samples:
+        responses.extend(
+            (batch, [1, None, 2, encrypted({"module": {"id": 80, "functions": functions}})])
+        )
+    mock_entity_responses(aioclient_mock, *responses)
+
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        client.devices = [IcsDevice(1, "Desk", 1), IcsDevice(80, "P1 Module", 238)]
+        for functions in samples:
+            assert await client.async_get_statuses() == {1: [1], 80: functions}
+
+    assert [(call[2]["action"], call[2]["entity_id"]) for call in aioclient_mock.mock_calls] == [
+        ("get-multiple", "[1]"),
+        ("check", "80"),
+        ("get-multiple", "[1]"),
+        ("check", "80"),
+    ]
+
+
+async def test_missing_p1_status_does_not_discard_other_devices(aioclient_mock):
+    mock_entity_responses(
+        aioclient_mock,
+        [{"id": 1, "status": encrypted({"module": {"functions": [1]}})}],
+        [1, None, 0, None],
+    )
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        client.devices = [IcsDevice(1, "Desk", 1), IcsDevice(80, "P1 Module", 238)]
+        assert await client.async_get_statuses() == {1: [1]}
+
+
+@pytest.mark.parametrize(("status", "error"), [(200, IcsError), (401, IcsAuthError)])
+async def test_p1_only_poll_propagates_request_failure(aioclient_mock, status, error):
+    aioclient_mock.post(BASE_URL + "/entity.php", status=status, json=[1, None, 0, None])
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        client.devices = [IcsDevice(80, "P1 Module", 238)]
+        with pytest.raises(error):
+            await client.async_get_statuses()
+
+    assert [call[2]["action"] for call in aioclient_mock.mock_calls] == ["check"]
+
+
 @pytest.mark.parametrize("body", [[], {}, [{"id": 1, "status": "broken"}]])
 async def test_invalid_status_response_does_not_look_like_success(aioclient_mock, body):
     aioclient_mock.post(BASE_URL + "/entity.php", json=body)
