@@ -82,6 +82,7 @@
       }
     },
     "binary_sensor": {
+      "alarm_accessory_armed": { "name": "Ingeschakeld" },
       "alarm_accessory_battery_low": { "name": "Batterij bijna leeg" },
       "alarm_accessory_connected": { "name": "Verbinding" },
       "alarm_accessory_contact_open": { "name": "Contact" },

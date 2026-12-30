@@ -46,7 +46,17 @@ Color, color temperature, covers and unknown device types are not exposed as con
 
 ### Energy monitoring
 
-Add the P1 meter's four tariff energy sensors to the Home Assistant Energy dashboard. The default mapping follows the KlikAanKlikUit app. If your meter reports high and low the other way round, turn on **Swap P1 high and low tariffs** in the integration's **Configure** menu. This changes which counters the existing entities read; it doesn't rewrite stored history. The live consumption and production sensors report power in watts and are unaffected.
+Add the P1 meter's four tariff energy sensors to the Home Assistant Energy dashboard. The live consumption and production sensors report power in watts and can be used in dashboards and automations.
+
+#### Swap P1 high and low tariffs
+
+The default follows the app's mapping. If the high- and low-tariff totals in HA are reversed compared with your meter:
+
+1. Open **Settings → Devices & services → KlikAanKlikUit → Configure**.
+2. Turn on **Swap P1 high and low tariffs** and save.
+3. Compare the four HA energy totals with your meter again before assigning them to tariffs in the Energy dashboard.
+
+The switch swaps both consumption and production tariff counters. It keeps the same entity IDs, leaves live power unchanged, and does not rewrite existing history or Energy statistics.
 
 For example, notify when live consumption rises above 3.5 kW. Replace the example entity ID with the one created for your meter:
 
@@ -69,9 +79,23 @@ The Alarm state sensor is always read-only. Codes 1–4 have been observed live.
 
 ARC accessories appear under **Connected devices** on the Alarm Module. On accessories that report connectivity, readings other than connectivity are shown as unknown when the hub reports them offline or hasn't reported their connection state. Battery status is a low-battery flag, not a percentage. These entities use polled cloud snapshots: short motion or tamper events may be missed, and offline status can be delayed. Don't use these readings for safety-critical automations.
 
+### Alarm accessory dashboard
+
+Add the [Alarm accessories Markdown card](examples/alarm-accessories-card.yaml) to a dashboard using the card's **Show code editor** option. Change `alarm_entity` in the YAML if your read-only Alarm state sensor has a different entity ID. Put the card below a built-in **Alarm panel** card (if controls are enabled) and the **Alarm state** sensor to mirror the app's layout.
+
+The table updates from the devices registered under that Alarm Module. **Armed** is each accessory's own reported status, not the overall alarm mode. Low battery is marked in red; missing and unknown readings show `—`. Offline devices stay listed, but their other readings are hidden. The table itself is read-only.
+
 ### Optional alarm controls
 
-Open the integration's **Configure** menu, enable **Alarm controls**, and set a **Home Assistant alarm PIN** (4–8 digits). The panel appears on the Alarm Module and supports **Arm Away** and **Disarm** only. The PIN is required for both actions; it is stored with the HA integration options and is not sent to the hub. Protect your HA configuration and backups, and keep the official app available as a fallback.
+Alarm controls are off by default. To set them up:
+
+1. Open **Settings → Devices & services → KlikAanKlikUit → Configure**.
+2. Turn on **Enable alarm controls** and choose a **Home Assistant alarm PIN** of 4–8 digits. There is no default PIN.
+3. Save, then open the control panel on the **Alarm Module** device. Enter your PIN for **Arm Away** or **Disarm**.
+
+This is a PIN you choose for HA, not your KlikAanKlikUit password or an app PIN. It is stored with the HA integration options and never sent to the hub. Keep your HA configuration and backups protected.
+
+To **change or reset** the PIN, enter a new one in **Configure**. Leave the field blank to keep it. Turning off alarm controls clears the PIN and leaves the read-only alarm sensors in place. Keep the official app available as a fallback.
 
 Alarm commands require both LAN access to the hub and a cloud connection. HA reads fresh versions locally, sends one cloud request, and checks for a gateway acknowledgement. It speeds up polling of the alarm temporarily after a command without speeding up P1 and other device polling. The panel shows **Arming** during sensor checks and walkout, and reports **Armed Away** or **Disarmed** only when the hub reports that state. If a command is pending, rejected, or its outcome is unknown, check the app. HA does not automatically resend alarm commands. There are no siren controls or alternate arming modes.
 
@@ -97,7 +121,7 @@ Status always comes from the cloud. Each polling cycle uses one batch request fo
 
 Use the integration's **Reconfigure** menu to update the hub MAC address or account email without removing the config entry. Enter a new password only when changing it; leave the optional password field empty to keep the current one. Reconfiguration validates the account and only accepts the hub already associated with this entry.
 
-Open the integration's **Configure** menu to change polling and local-network options.
+Open the integration's **Configure** menu to change polling, local-network options, [P1 tariff mapping](#swap-p1-high-and-low-tariffs), or [alarm controls and PIN](#optional-alarm-controls).
 
 | Option | Default | Meaning |
 | --- | --- | --- |

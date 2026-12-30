@@ -1,0 +1,50 @@
+type: markdown
+title: Alarm accessories
+content: |
+  {% set alarm_entity = 'sensor.alarm_module_alarm_state' %}
+  {% set alarm_device = device_id(alarm_entity) %}
+  {% set found = namespace(ids=[], rows=[]) %}
+  {% if alarm_device %}
+    {% for entity in integration_entities('klikaanklikuit') if entity.startswith('binary_sensor.') %}
+      {% set child = device_id(entity) %}
+      {% if child and child not in found.ids and device_attr(child, 'via_device_id') == alarm_device %}
+        {% set found.ids = found.ids + [child] %}
+        {% set found.rows = found.rows + [{'id': child, 'name': device_name(child) or 'Unnamed accessory'}] %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  {% if not alarm_device %}
+    Set `alarm_entity` to your Alarm state sensor's entity ID.
+  {% elif not found.rows %}
+    No Alarm accessories found for this module.
+  {% else %}
+    {% set table = namespace(lines=[
+      '| Device | Armed | Battery | Connection | Sensor state |',
+      '| --- | --- | --- | --- | --- |'
+    ]) %}
+    {% for child in found.rows | sort(attribute='name') %}
+      {% set row = namespace(fields={}) %}
+      {% for entity in device_entities(child.id) if entity.startswith('binary_sensor.') %}
+        {% set field = state_attr(entity, 'alarm_accessory_field') %}
+        {% if field %}
+          {% set row.fields = dict(row.fields, **{field: states(entity)}) %}
+        {% endif %}
+      {% endfor %}
+      {% set online = row.fields.get('connected') %}
+      {% set armed_now = row.fields.get('armed') %}
+      {% set low_battery = row.fields.get('battery_low') %}
+      {% set contact = row.fields.get('contact_open') %}
+      {% set motion = row.fields.get('motion') %}
+      {% set tamper = row.fields.get('tamper') %}
+      {% set armed = '✅ Armed' if armed_now == 'on' else '❌ Disarmed' if armed_now == 'off' else '—' %}
+      {% set battery = '🔴 Low' if low_battery == 'on' else 'OK' if low_battery == 'off' else '—' %}
+      {% set connection = 'Online' if online == 'on' else 'Offline' if online == 'off' else '—' %}
+      {% set current = 'Tamper' if tamper == 'on' else 'Open' if contact == 'on' else 'Closed' if contact == 'off' else 'Motion' if motion == 'on' else 'Clear' if motion == 'off' else '—' %}
+      {% if online == 'off' %}
+        {% set armed, battery, current = '—', '—', '—' %}
+      {% endif %}
+      {% set name = child.name | replace('|', '&#124;') | replace('\n', ' ') %}
+      {% set table.lines = table.lines + ['| ' ~ name ~ ' | ' ~ armed ~ ' | ' ~ battery ~ ' | ' ~ connection ~ ' | ' ~ current ~ ' |'] %}
+    {% endfor %}
+    {{ table.lines | join('\n') }}
+  {% endif %}

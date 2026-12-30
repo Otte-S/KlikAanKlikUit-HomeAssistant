@@ -1,12 +1,15 @@
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import yaml
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.template import Template
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.klikaanklikuit import (
@@ -38,7 +41,7 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 26
+    assert len(entities) == 30
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
@@ -112,10 +115,10 @@ async def test_alarm_accessories_are_registered_under_alarm_module(hass, mock_cl
     assert {device.name for device in accessories} == expected_names
     assert all(device.via_device_id == alarm.id for device in accessories)
     expected_fields = {
-        "Remote control": {"battery_low"},
-        "Contact sensor (garage)": {"contact_open", "battery_low", "connected"},
-        "Motion sensor hallway": {"motion", "tamper", "battery_low", "connected"},
-        "Siren": {"tamper", "battery_low", "connected"},
+        "Remote control": {"armed", "battery_low"},
+        "Contact sensor (garage)": {"armed", "contact_open", "battery_low", "connected"},
+        "Motion sensor hallway": {"armed", "motion", "tamper", "battery_low", "connected"},
+        "Siren": {"armed", "tamper", "battery_low", "connected"},
     }
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     for device in accessories:
@@ -131,16 +134,22 @@ async def test_alarm_accessories_are_registered_under_alarm_module(hass, mock_cl
 @pytest.mark.parametrize(
     ("device_id", "status", "expected"),
     [
-        (10, [39, 0], {"battery_low": "on"}),
-        (11, [39, 22, 1, 1], {"contact_open": "on", "battery_low": "off", "connected": "on"}),
+        (10, [39, 0], {"armed": "off", "battery_low": "on"}),
+        (10, [0, 1], {"armed": STATE_UNKNOWN}),
+        (
+            11,
+            [38, 22, 1, 1],
+            {"armed": "on", "contact_open": "on", "battery_low": "off", "connected": "on"},
+        ),
         (11, [39, 23, 0, 1], {"contact_open": "off", "battery_low": "on", "connected": "on"}),
         (11, [39, 0, 1, 1], {"contact_open": STATE_UNKNOWN}),
         (12, [39, 22, 25, 1, 1], {"motion": "on", "tamper": "on", "connected": "on"}),
         (12, [39, 0, 0, 1, 1], {"motion": "off", "tamper": "off", "battery_low": "off"}),
         (
             12,
-            [39, 22, 25, 0, 0],
+            [38, 22, 25, 0, 0],
             {
+                "armed": STATE_UNKNOWN,
                 "motion": STATE_UNKNOWN,
                 "tamper": STATE_UNKNOWN,
                 "battery_low": STATE_UNKNOWN,
@@ -167,6 +176,33 @@ async def test_alarm_accessory_flags(hass, mock_client, device_id, status, expec
         entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, unique_id)
         assert hass.states.get(entity_id).state == expected_state
     mock_client.async_send.assert_not_called()
+
+
+@pytest.fixture
+def alarm_card_content():
+    card = Path(__file__).resolve().parents[1] / "examples" / "alarm-accessories-card.yaml"
+    return yaml.safe_load(card.read_text(encoding="utf-8"))["content"]
+
+
+async def test_alarm_accessories_markdown_card_renders_current_devices(
+    hass, mock_client, alarm_card_content
+):
+    mock_client.async_get_statuses.return_value.update(
+        {
+            10: [39, 0],
+            11: [38, 22, 1, 1],
+            12: [38, 22, 25, 0, 0],
+            13: [],
+        }
+    )
+    await setup(hass)
+    table = Template(alarm_card_content, hass).async_render()
+
+    assert "| Contact sensor (garage) | ✅ Armed | OK | Online | Open |" in table
+    assert "| Motion sensor hallway | — | — | Offline | — |" in table
+    assert "| Remote control | ❌ Disarmed | 🔴 Low | — | — |" in table
+    assert "| Siren | — | — | — | — |" in table
+    assert "| Desk |" not in table
 
 
 async def test_command_route_shows_cloud_only_without_local_ip(hass, mock_client):

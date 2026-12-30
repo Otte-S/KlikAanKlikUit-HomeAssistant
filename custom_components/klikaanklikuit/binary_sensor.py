@@ -29,20 +29,24 @@ class AlarmField(NamedTuple):
 
 
 # Read-only status fields from the KlikAanKlikUit 5.1.2 accessory models.
+_ACCESSORY_ARMED = AlarmField(0, 38, 39)
 ALARM_ACCESSORY_FIELDS = {
-    16: {"battery_low": AlarmField(1, 0, 1)},
+    16: {"armed": _ACCESSORY_ARMED, "battery_low": AlarmField(1, 0, 1)},
     17: {
+        "armed": _ACCESSORY_ARMED,
         "contact_open": AlarmField(1, 22, 23),
         "battery_low": AlarmField(2, 0, 1),
         "connected": AlarmField(3, 1, 0),
     },
     18: {
+        "armed": _ACCESSORY_ARMED,
         "motion": AlarmField(1, 22, 0),
         "tamper": AlarmField(2, 25, 0),
         "battery_low": AlarmField(3, 0, 1),
         "connected": AlarmField(4, 1, 0),
     },
     20: {
+        "armed": _ACCESSORY_ARMED,
         "tamper": AlarmField(4, 25, 0),
         "battery_low": AlarmField(5, 0, 1),
         "connected": AlarmField(6, 1, 0),
@@ -55,7 +59,7 @@ ALARM_DEVICE_CLASSES = {
     "motion": BinarySensorDeviceClass.MOTION,
     "tamper": BinarySensorDeviceClass.TAMPER,
 }
-ALARM_DIAGNOSTIC_FIELDS = {"battery_low", "connected", "tamper"}
+ALARM_DIAGNOSTIC_FIELDS = {"armed", "battery_low", "connected", "tamper"}
 
 
 async def async_setup_entry(
@@ -113,8 +117,9 @@ class Ics2000AlarmAccessoryBinarySensor(IcsEntity, BinarySensorEntity):
         super().__init__(
             coordinator, device, f"-alarm-accessory-{kind}", device_already_registered=True
         )
-        self._attr_device_class = ALARM_DEVICE_CLASSES[kind]
+        self._attr_device_class = ALARM_DEVICE_CLASSES.get(kind)
         self._attr_translation_key = f"alarm_accessory_{kind}"
+        self._attr_extra_state_attributes = {"alarm_accessory_field": kind}
         if kind in ALARM_DIAGNOSTIC_FIELDS:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         fields = ALARM_ACCESSORY_FIELDS[device.device_type]

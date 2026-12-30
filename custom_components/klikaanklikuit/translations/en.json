@@ -82,6 +82,7 @@
       }
     },
     "binary_sensor": {
+      "alarm_accessory_armed": { "name": "Armed" },
       "alarm_accessory_battery_low": { "name": "Low battery" },
       "alarm_accessory_connected": { "name": "Connectivity" },
       "alarm_accessory_contact_open": { "name": "Contact" },
