@@ -109,10 +109,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: IcsConfigEntry, device_entry: dr.DeviceEntry
 ) -> bool:
-    """Allow users to remove child devices, but keep the hub entry itself."""
-    return (
-        entry.entry_id in device_entry.config_entries
-        and (DOMAIN, entry.entry_id) not in device_entry.identifiers
+    """Allow removal only for devices missing from the latest inventory."""
+    if entry.entry_id not in device_entry.config_entries or not hasattr(entry, "runtime_data"):
+        return False
+
+    coordinator = entry.runtime_data
+    if coordinator.hub_identifier in device_entry.identifiers:
+        return False
+
+    client = coordinator.client
+    return not any(
+        (DOMAIN, f"{client.mac}-{device.id}") in device_entry.identifiers
+        for device in client.devices
     )
 
 

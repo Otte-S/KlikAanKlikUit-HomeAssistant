@@ -110,7 +110,15 @@ async def test_inventory_discovers_arc_alarm_accessories_and_keeps_optional_smd_
             },
             {
                 "data": encrypted(
-                    {"module": {"id": 89, "name": "Contact garage", "device": 17, "info": [1]}}
+                    {
+                        "module": {
+                            "id": 89,
+                            "name": "Contact garage",
+                            "device": 17,
+                            "info": [1],
+                            "smd_info": smd_info,
+                        }
+                    }
                 )
             },
             {
@@ -128,7 +136,7 @@ async def test_inventory_discovers_arc_alarm_accessories_and_keeps_optional_smd_
 
     assert devices == [
         IcsDevice(88, "Motion hallway", 18, smd_info),
-        IcsDevice(89, "Contact garage", 17),
+        IcsDevice(89, "Contact garage", 17, smd_info),
         IcsDevice(90, "Remote", 16),
         IcsDevice(91, "Siren", 20),
     ]

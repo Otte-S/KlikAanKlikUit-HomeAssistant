@@ -131,14 +131,23 @@ async def test_new_devices_are_added_without_reloading_integration(hass, mock_cl
     )
 
 
-async def test_stale_child_devices_can_be_removed_but_hub_cannot(hass, mock_client):
+@pytest.mark.parametrize("device_id", [1, 12])
+async def test_only_stale_child_devices_can_be_removed(hass, mock_client, device_id):
     entry = await setup(hass)
-    registry = dr.async_get(hass)
-    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     hub = next(device for device in devices if (DOMAIN, entry.entry_id) in device.identifiers)
-    child = next(device for device in devices if (DOMAIN, entry.entry_id) not in device.identifiers)
+    identifier = (DOMAIN, f"{mock_client.mac}-{device_id}")
+    child = next(device for device in devices if identifier in device.identifiers)
 
     assert not await async_remove_config_entry_device(hass, entry, hub)
+    assert not await async_remove_config_entry_device(hass, entry, child)
+
+    mock_client.async_get_devices.return_value = [
+        device for device in mock_client.devices if device.id != device_id
+    ]
+    entry.runtime_data._last_device_refresh = time.monotonic() - DEVICE_REFRESH_INTERVAL - 1
+    await entry.runtime_data.async_refresh()
+
     assert await async_remove_config_entry_device(hass, entry, child)
 
 

@@ -171,7 +171,9 @@ class IcsClient:
                 # still expose readable function status through entity.php.
                 if "info" not in module and device_type not in (238, 240):
                     continue
-                smd_info = record.get("smd_info")
+                smd_info = module.get("smd_info")
+                if not isinstance(smd_info, dict):
+                    smd_info = record.get("smd_info")
                 devices.append(
                     IcsDevice(
                         int(module["id"]),
