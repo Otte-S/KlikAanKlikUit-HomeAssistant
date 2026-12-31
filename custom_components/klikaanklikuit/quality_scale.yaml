@@ -49,11 +49,11 @@ rules:
   devices: done
   diagnostics: done
   discovery:
-    status: todo
-    comment: Setup-only UDP lookup is not an HA discovery flow. The 5.1.2 app identifies ICS-2000 MAC ranges that could support filtered DHCP discovery, pending validation.
+    status: done
+    comment: DHCP discovery filters the ICS-2000 ranges identified by the 5.1.2 app and has mocked flow tests; real-network discovery has not yet been verified.
   discovery-update-info:
-    status: todo
-    comment: Verify DHCP discovery and safe IP updates while preserving manually configured addresses.
+    status: done
+    comment: DHCP address changes update existing entries; tests verify manual addresses retain precedence and updates reload once.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done

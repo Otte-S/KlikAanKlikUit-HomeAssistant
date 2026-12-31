@@ -14,10 +14,12 @@ from homeassistant.const import CONF_EMAIL, CONF_MAC, CONF_PASSWORD
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .api import IcsAuthError, IcsClient, IcsError, normalize_ip, normalize_mac
 from .const import (
     CONF_ALARM_PIN,
+    CONF_DISCOVERED_IP,
     CONF_ENABLE_ALARM_CONTROL,
     CONF_LOCAL_IP,
     CONF_SCAN_INTERVAL,
@@ -41,8 +43,35 @@ USER_SCHEMA = vol.Schema(
 )
 
 
+def _is_ics2000_mac(mac: str) -> bool:
+    """Filter the broader manufacturer OUI using the app's ICS-2000 ranges."""
+    value = int(mac, 16)
+    return 0x0012A3000000 <= value < 0x0012A3100000 or (0x0012A3183000 <= value < 0x0012A3183600)
+
+
 class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 2
+    _discovery_mac: str | None = None
+    _discovery_ip: str | None = None
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """Offer setup for a known ICS-2000 range or update its discovered IP."""
+        try:
+            mac = normalize_mac(discovery_info.macaddress)
+            ip = normalize_ip(discovery_info.ip)
+            if not ip or not _is_ics2000_mac(mac):
+                return self.async_abort(reason="not_supported")
+        except ValueError:
+            return self.async_abort(reason="not_supported")
+        await self.async_set_unique_id(mac)
+        # The entry's update listener schedules the reload; avoid a second one here.
+        self._abort_if_unique_id_configured(
+            updates={CONF_DISCOVERED_IP: ip}, reload_on_update=False
+        )
+        self._discovery_mac = mac
+        self._discovery_ip = ip
+        self.context["title_placeholders"] = {"name": f"ICS-2000 ({mac})"}
+        return await self.async_step_user()
 
     async def _async_validate(self, data: dict[str, Any]) -> None:
         client = IcsClient(
@@ -60,6 +89,8 @@ class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 mac = normalize_mac(user_input[CONF_MAC])
                 user_input[CONF_LOCAL_IP] = normalize_ip(user_input.get(CONF_LOCAL_IP, ""))
+                if self._discovery_mac is not None and mac != self._discovery_mac:
+                    raise ValueError("MAC does not match the discovered hub")
                 await self.async_set_unique_id(mac)
                 self._abort_if_unique_id_configured()
                 await self._async_validate(user_input)
@@ -71,10 +102,15 @@ class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             else:
                 user_input[CONF_MAC] = mac
+                if self._discovery_ip is not None:
+                    user_input[CONF_DISCOVERED_IP] = self._discovery_ip
                 return self.async_create_entry(title="KlikAanKlikUit", data=user_input)
+        suggested = user_input
+        if suggested is None and self._discovery_mac is not None:
+            suggested = {CONF_MAC: self._discovery_mac}
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, suggested),
             errors=errors,
         )
 

@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import IcsAuthError, IcsClient, IcsError, normalize_mac
-from .const import CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
+from .const import CONF_DISCOVERED_IP, CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
 from .coordinator import Ics2000Coordinator
 from .device_classifier import (
     ALARM_ACCESSORY_MODEL_NAMES,
@@ -33,7 +33,8 @@ type IcsConfigEntry = ConfigEntry[Ics2000Coordinator]
 
 async def async_setup_entry(hass: HomeAssistant, entry: IcsConfigEntry) -> bool:
 
-    local_ip = entry.options.get(CONF_LOCAL_IP, entry.data.get(CONF_LOCAL_IP, ""))
+    manual_ip = entry.options.get(CONF_LOCAL_IP, entry.data.get(CONF_LOCAL_IP, ""))
+    local_ip = manual_ip or entry.data.get(CONF_DISCOVERED_IP, "")
     client = IcsClient(
         async_get_clientsession(hass),
         entry.data[CONF_MAC],

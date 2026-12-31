@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Connect KlikAanKlikUit hub",
@@ -33,6 +34,7 @@
     },
     "abort": {
       "already_configured": "This hub is already configured.",
+      "not_supported": "The discovered device is not a supported ICS-2000 hub.",
       "wrong_device": "The entered MAC address belongs to a different hub.",
       "reconfigure_successful": "KlikAanKlikUit hub reconfigured.",
       "reauth_successful": "Credentials updated."

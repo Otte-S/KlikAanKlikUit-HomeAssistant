@@ -11,6 +11,8 @@ Requires Home Assistant 2026.9.3 or newer, an ICS-2000 hub and a KlikAanKlikUit 
 3. Go to **Settings > Devices & services > Add integration > KlikAanKlikUit**.
 4. Enter the hub MAC address and the credentials used in the KlikAanKlikUit / Trust app. You can also enter the hub IPv4 address.
 
+Home Assistant may also offer a hub discovered through DHCP. Discovery recognizes ICS-2000 MAC ranges reported by the app and still requires your account credentials. DHCP availability depends on your network and Home Assistant setup; manual setup remains available. When an existing hub's discovered address changes, the integration reloads with the new address. A manually configured address always takes precedence; clear it in the integration options to use automatic discovery again.
+
 If it is not available in the HACS catalog, open **Custom repositories**, add
 `https://github.com/Otte-S/KlikAanKlikUit-HomeAssistant` as an **Integration**,
 and then download **KlikAanKlikUit**.

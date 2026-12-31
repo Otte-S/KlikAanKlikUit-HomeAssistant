@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "KlikAanKlikUit-hub verbinden",
@@ -33,6 +34,7 @@
     },
     "abort": {
       "already_configured": "Deze hub is al geconfigureerd.",
+      "not_supported": "Het gevonden apparaat is geen ondersteunde ICS-2000-hub.",
       "wrong_device": "Het ingevoerde MAC-adres hoort bij een andere hub.",
       "reconfigure_successful": "KlikAanKlikUit-hub opnieuw geconfigureerd.",
       "reauth_successful": "Inloggegevens bijgewerkt."
