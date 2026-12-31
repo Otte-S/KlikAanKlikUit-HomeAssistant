@@ -22,6 +22,8 @@ from .coordinator import Ics2000Coordinator
 from .device_classifier import CATEGORY_ALARM, CATEGORY_ALARM_ACCESSORY, CATEGORY_INPUT, classify
 from .entity import IcsEntity
 
+PARALLEL_UPDATES = 0  # Reads are centralized by the coordinator.
+
 ALARM_DEVICE_CLASSES = {
     "battery_low": BinarySensorDeviceClass.BATTERY,
     "connected": BinarySensorDeviceClass.CONNECTIVITY,

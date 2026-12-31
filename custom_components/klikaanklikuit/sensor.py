@@ -28,6 +28,8 @@ from .device_classifier import (
 )
 from .entity import IcsEntity
 
+PARALLEL_UPDATES = 0  # Reads are centralized by the coordinator.
+
 P1_FIELDS = {
     "energy_consumed_high_tariff": (1, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
     "energy_consumed_low_tariff": (0, 1000, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),

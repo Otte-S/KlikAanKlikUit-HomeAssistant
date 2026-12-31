@@ -21,7 +21,8 @@ ALARM_ACCESSORY_MODEL_NAMES = {
     18: "ARC motion sensor",
     20: "ARC siren",
 }
-LIGHT_TYPES = {1, 3, 12, 33, 41}
+# Types 3 (actuator) and 12 (remote) are deliberately not exposed as lights.
+LIGHT_TYPES = {1, 33, 41}
 DIMMER_TYPES = {2, 24, 34, 35, 36, 40}
 TEMP_HUMIDITY_TYPES = {46}
 GONG_TYPES = {13}

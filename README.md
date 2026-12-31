@@ -1,6 +1,6 @@
 # KlikAanKlikUit for Home Assistant
 
-Control KlikAanKlikUit / Trust devices through an ICS-2000 hub. Setup and options are available in the Home Assistant interface.
+Control [KlikAanKlikUit / Trust](https://www.klikaanklikuit.nl/) devices through an ICS-2000 hub. Setup and options are available in the Home Assistant interface.
 
 Requires Home Assistant 2026.9.3 or newer, an ICS-2000 hub and a KlikAanKlikUit / Trust account. Authentication, device discovery and status updates require access to the Trust cloud. Commands can use the local network after authentication.
 
@@ -40,7 +40,7 @@ In Home Assistant, go to **Settings > Devices & services**, open the KlikAanKlik
 | Contact sensor, type 28 | Binary sensor | Last cloud opening state |
 | Doorbell and wall transmitters, types 21, 25 and 26 | Binary sensor | Experimental last cloud state, disabled by default |
 
-Color, color temperature, covers and unknown device types are not exposed as controls. Unknown types are listed in diagnostics so support can be added with the correct protocol.
+Color, color temperature, covers and unknown device types are not exposed as controls. Types 3 (actuator) and 12 (16-channel remote) are not lights and are no longer exposed as controls. Existing light entities for these types may become unavailable; review automations before removing them. Unsupported types are listed in diagnostics.
 
 ## Examples and use cases
 
@@ -143,7 +143,7 @@ If your account credentials change, use the reauthentication flow shown by Home 
 
 Version 3.0 changes the API client and device identification. Existing supported entities retain their entity IDs and custom names through migration. The new internal IDs include the hub MAC address so multiple hubs cannot claim the same device.
 
-Type 28 is a contact sensor rather than a controllable light. Unknown types, including type 53, are no longer offered as generic lights. Old entities for these controls may remain unavailable in the entity registry; review any automations using them before removing them.
+Type 28 is a contact sensor rather than a controllable light. Type 53 is a Zigbee built-in switch recognized by the app but not yet supported here; it is not offered as a generic light. Old entities for these controls may remain unavailable in the entity registry; review any automations using them before removing them.
 
 If HACS still lists `Otte-S/KlikAanKlikUit-HA`, replace that old repository with the URL in the installation instructions. Keep the configured KlikAanKlikUit integration in **Devices & services**. After downloading the new repository, restart Home Assistant and check that the integration loads before removing old unavailable entities.
 
@@ -161,7 +161,7 @@ Download diagnostics from **Settings > Devices & services > KlikAanKlikUit > Dow
 ```sh
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
-.venv/bin/pytest
+.venv/bin/pytest --cov=custom_components.klikaanklikuit --cov-report=term-missing --cov-precision=1 --cov-fail-under=95.1
 .venv/bin/mypy --strict custom_components/klikaanklikuit tools
 .venv/bin/ruff check custom_components tests tools
 .venv/bin/ruff format --check custom_components tests tools
@@ -171,7 +171,7 @@ The [offline alarm rehearsal](tests/test_alarm_control_mock.py) checks versioned
 
 The app copies eight home-wide version counters from gateway message headers into its control messages. These differ from the per-entity versions in cloud inventory and status calls. Alarm control uses a read-only LAN device-info query to read the counters before each command. Given a binary reply, `python3 tools/inspect_gateway_versions.py reply.bin` decodes those counters without sending anything or inspecting the payload. Light and gong commands use the original sender.
 
-GitHub Actions runs the regression suite, strict typing, Hassfest and HACS validation. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
+GitHub Actions runs the regression suite with an overall line-coverage gate above 95%, strict typing, Hassfest and HACS validation. The quality checklist still tracks individual modules and config-flow completeness separately. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributors
 

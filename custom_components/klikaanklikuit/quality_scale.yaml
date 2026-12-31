@@ -4,10 +4,14 @@ rules:
     status: exempt
     comment: This integration uses standard platform actions and registers no custom actions.
   appropriate-polling: done
-  brands: done
+  brands:
+    status: todo
+    comment: Brand assets are bundled for HACS; Home Assistant brands repository registration remains unverified.
   common-modules: done
   config-flow: done
-  config-flow-test-coverage: done
+  config-flow-test-coverage:
+    status: todo
+    comment: Error recovery tests were expanded; each supported HA environment still misses the other version's schema import branch.
   dependency-transparency: done
   docs-actions:
     status: exempt
@@ -30,9 +34,7 @@ rules:
   unique-config-entry: done
 
   # Silver
-  action-exceptions:
-    status: exempt
-    comment: This integration uses standard platform actions and registers no custom actions.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters: done
   docs-installation-parameters: done
@@ -41,12 +43,16 @@ rules:
   log-when-unavailable: done
   parallel-updates: done
   reauthentication-flow: done
-  test-coverage: done
+  test-coverage:
+    status: todo
+    comment: CI enforces over 95% overall line coverage, but individual modules remain below 95%.
 
   # Gold
   devices: done
   diagnostics: done
-  discovery: done
+  discovery:
+    status: todo
+    comment: Setup-only UDP lookup is not an HA discovery flow; a supported discovery method or exemption remains to be established.
   discovery-update-info:
     status: exempt
     comment: >

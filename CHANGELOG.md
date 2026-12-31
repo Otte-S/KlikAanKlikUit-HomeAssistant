@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop exposing type 3 actuators and type 12 remotes as controllable lights. Existing light entities for these types may become unavailable.
+
 - Add P1 meter tariff counters and live power as sensor entities.
 - Read P1 meters using the dedicated cloud status request to avoid stale live power readings.
 - Match the official app's P1 tariff mapping by default, with an option to swap the high and low counters for meters that report them in reverse.

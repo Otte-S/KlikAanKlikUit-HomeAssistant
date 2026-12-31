@@ -27,10 +27,10 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      - run: pip install pytest-homeassistant-custom-component==${{ matrix.harness }} ruff==0.17.2
+      - run: pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov==7.1.0 ruff==0.17.2
       - run: ruff check custom_components tests tools
       - run: ruff format --check custom_components tests tools
-      - run: pytest
+      - run: pytest --cov=custom_components.klikaanklikuit --cov-report=term-missing --cov-precision=1 --cov-fail-under=95.1
 
   strict-typing:
     name: Strict typing (Home Assistant 2026.10.4)

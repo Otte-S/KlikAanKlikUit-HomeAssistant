@@ -63,6 +63,7 @@
     }
   },
   "exceptions": {
+    "command_failed": { "message": "Het commando kon niet naar de ICS-2000 worden verzonden." },
     "alarm_control_disabled": { "message": "Alarmbediening is uitgeschakeld." },
     "invalid_alarm_pin": { "message": "De alarmpincode voor Home Assistant ontbreekt of is onjuist." },
     "alarm_lan_required": { "message": "Het alarmcommando kon niet worden voorbereid. Controleer de lokale verbinding met de hub of gebruik de KlikAanKlikUit-app." },

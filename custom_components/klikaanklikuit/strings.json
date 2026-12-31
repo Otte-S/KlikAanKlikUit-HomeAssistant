@@ -63,6 +63,7 @@
     }
   },
   "exceptions": {
+    "command_failed": { "message": "Could not send the command to the ICS-2000." },
     "alarm_control_disabled": { "message": "Alarm controls are disabled." },
     "invalid_alarm_pin": { "message": "The Home Assistant alarm PIN is missing or incorrect." },
     "alarm_lan_required": { "message": "Could not prepare the alarm request. Check the hub's local network connection or use the KlikAanKlikUit app." },

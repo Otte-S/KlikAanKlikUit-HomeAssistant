@@ -6,7 +6,7 @@ import pytest
 import yaml
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
@@ -19,6 +19,7 @@ from custom_components.klikaanklikuit import (
 from custom_components.klikaanklikuit.api import IcsAuthError, IcsDevice, IcsError
 from custom_components.klikaanklikuit.const import CONF_SWAP_P1_TARIFFS, DOMAIN
 from custom_components.klikaanklikuit.coordinator import DEVICE_REFRESH_INTERVAL
+from custom_components.klikaanklikuit.device_classifier import classify
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
 DATA = {
@@ -35,6 +36,20 @@ async def setup(hass):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+@pytest.mark.parametrize("device_type", [3, 12])
+async def test_actuator_and_remote_are_not_exposed_as_controllable_lights(
+    hass, mock_client, device_type
+):
+    mock_client.devices.append(IcsDevice(50, "Not a light", device_type))
+    entry = await setup(hass)
+    assert classify(IcsDevice(50, "Not a light", device_type)) is None
+    assert not any(
+        entity.unique_id == f"klikaanklikuit-{mock_client.mac}-50"
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    )
+    mock_client.async_send.assert_not_called()
 
 
 async def test_platforms_types_and_experimental_input_defaults(hass, mock_client):
@@ -271,6 +286,21 @@ async def test_command_route_shows_cloud_only_without_local_ip(hass, mock_client
         if "-command-route" in entity.unique_id
     )
     assert hass.states.get(route.entity_id).state == "cloud_only"
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "entity_id"),
+    [("light", "turn_on", "light.desk"), ("button", "press", "button.gong")],
+)
+async def test_platform_command_failures_are_reported(
+    hass, mock_client, domain, service, entity_id
+):
+    await setup(hass)
+    mock_client.async_send.side_effect = IcsError("connection failed")
+    with pytest.raises(HomeAssistantError) as caught:
+        await hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True)
+    assert caught.value.translation_key == "command_failed"
+    mock_client.async_send.assert_awaited_once()
 
 
 async def test_command_route_records_last_transport(hass, mock_client):

@@ -6,11 +6,21 @@ from unittest.mock import AsyncMock, call, patch
 
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.klikaanklikuit.api import IcsAlarmUnconfirmed, IcsError
+from custom_components.klikaanklikuit.api import (
+    IcsAlarmRejected,
+    IcsAlarmUnavailable,
+    IcsAlarmUnconfirmed,
+    IcsAuthError,
+    IcsError,
+)
 from custom_components.klikaanklikuit.const import CONF_ALARM_PIN, CONF_ENABLE_ALARM_CONTROL, DOMAIN
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
@@ -182,6 +192,49 @@ async def test_alarm_timeout_reports_unknown_outcome_and_keeps_polling(hass, moc
         assert hass.states.get(panel).state == "disarmed"
     mock_client.async_send_alarm.assert_awaited_once_with(9, arm=False)
     mock_client.async_send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("error", "translation_key"),
+    [(IcsAlarmUnavailable(), "alarm_lan_required"), (IcsAlarmRejected(), "alarm_command_rejected")],
+)
+async def test_alarm_control_surfaces_failure_without_retry(
+    hass, mock_client, error, translation_key
+):
+    _, panel = await setup_panel(hass, mock_client)
+    mock_client.async_send_alarm.side_effect = error
+    with pytest.raises(HomeAssistantError) as caught:
+        await command(hass, panel, "alarm_disarm")
+    assert caught.value.translation_key == translation_key
+    mock_client.async_send_alarm.assert_awaited_once_with(9, arm=False)
+
+
+async def test_alarm_arm_is_blocked_while_previous_arm_is_pending(hass, mock_client):
+    entry, panel = await setup_panel(hass, mock_client)
+    with patch.object(entry.runtime_data, "async_request_refresh", AsyncMock()):
+        await command(hass, panel, "alarm_arm_away")
+        with pytest.raises(ServiceValidationError) as caught:
+            await command(hass, panel, "alarm_arm_away")
+    assert caught.value.translation_key == "alarm_command_busy"
+    mock_client.async_send_alarm.assert_awaited_once_with(9, arm=True)
+
+
+async def test_arming_read_failure_fails_closed(hass, mock_client):
+    _, panel = await setup_panel(hass, mock_client)
+    mock_client.async_get_alarm_status.side_effect = IcsError("read failed")
+    with pytest.raises(ServiceValidationError) as caught:
+        await command(hass, panel, "alarm_arm_away")
+    assert caught.value.translation_key == "alarm_not_disarmed"
+    mock_client.async_send_alarm.assert_not_called()
+
+
+async def test_alarm_authentication_failure_is_not_retried(hass, mock_client):
+    entry, _ = await setup_panel(hass, mock_client)
+    device = next(device for device in mock_client.devices if device.id == 9)
+    mock_client.async_send_alarm.side_effect = IcsAuthError()
+    with pytest.raises(ConfigEntryAuthFailed):
+        await entry.runtime_data.async_alarm_command(device, arm=False)
+    mock_client.async_send_alarm.assert_awaited_once_with(9, arm=False)
 
 
 async def test_alarm_pin_is_redacted_from_diagnostics(hass, mock_client):

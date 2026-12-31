@@ -357,6 +357,45 @@ async def test_alarm_does_not_retry_a_rejected_or_unconfirmed_cloud_request(
     assert len(aioclient_mock.mock_calls) == 2
 
 
+@pytest.mark.parametrize(
+    "module",
+    [
+        None,
+        {"id": 81, "functions": [1]},
+        {"id": 80, "functions": []},
+        {"id": 80, "functions": "bad"},
+        {},
+    ],
+)
+async def test_p1_rejects_malformed_decoded_status(aioclient_mock, module):
+    aioclient_mock.post(BASE_URL + "/entity.php", json=[1, None, 2, encrypted({"module": module})])
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        with pytest.raises(IcsError, match="Could not decode P1 status"):
+            await client._async_get_p1_status(80)
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{}, [{"data": "invalid"}], [{"data": encrypted({"module": {"info": [], "device": 18}})}]],
+)
+async def test_inventory_rejects_invalid_cloud_data(aioclient_mock, response):
+    aioclient_mock.post(BASE_URL + "/gateway.php", json=response)
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p")
+        client._key = KEY
+        with pytest.raises(IcsError):
+            await client.async_get_devices()
+
+
+async def test_cloud_json_error_is_not_treated_as_success(aioclient_mock):
+    aioclient_mock.post(BASE_URL + "/account.php", json={"error": "bad request"})
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        with pytest.raises(IcsError, match="Cloud returned an error response"):
+            await IcsClient(session, MAC, "e", "p").async_login()
+
+
 async def test_successful_local_send_records_route(aioclient_mock):
     async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
         client = IcsClient(session, MAC, "e", "p", "10.0.0.2")

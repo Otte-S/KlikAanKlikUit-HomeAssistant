@@ -28,13 +28,19 @@ async def test_user_flow(hass):
     "error,expected", [(IcsAuthError(), "invalid_auth"), (IcsError(), "cannot_connect")]
 )
 async def test_flow_reports_errors(hass, error, expected):
-    with patch(
-        "custom_components.klikaanklikuit.config_flow.IcsClient.async_login",
-        AsyncMock(side_effect=error),
+    with (
+        patch(
+            "custom_components.klikaanklikuit.config_flow.IcsClient.async_login",
+            AsyncMock(side_effect=[error, None]),
+        ),
+        patch("custom_components.klikaanklikuit.async_setup_entry", AsyncMock(return_value=True)),
     ):
         flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
         result = await hass.config_entries.flow.async_configure(flow["flow_id"], dict(DATA))
-    assert result["errors"] == {"base": expected}
+        assert result["errors"] == {"base": expected}
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], dict(DATA))
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["result"].unique_id == "001122334455"
 
 
 async def test_invalid_mac(hass):
@@ -43,6 +49,12 @@ async def test_invalid_mac(hass):
         flow["flow_id"], {**DATA, "mac": "invalid"}
     )
     assert result["errors"] == {"base": "invalid_input"}
+    with (
+        patch("custom_components.klikaanklikuit.config_flow.IcsClient.async_login", AsyncMock()),
+        patch("custom_components.klikaanklikuit.async_setup_entry", AsyncMock(return_value=True)),
+    ):
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], dict(DATA))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_duplicate_mac_formats(hass):
@@ -77,6 +89,11 @@ async def test_enabling_alarm_control_requires_a_valid_pin(hass, pin):
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_ALARM_PIN: "invalid_alarm_pin"}
     assert CONF_ENABLE_ALARM_CONTROL not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: "1234"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_ALARM_PIN] == "1234"
 
 
 async def test_alarm_options_keep_pin_when_enabled_and_clear_it_when_disabled(hass):
@@ -93,6 +110,81 @@ async def test_alarm_options_keep_pin_when_enabled_and_clear_it_when_disabled(ha
             assert entry.options[CONF_ALARM_PIN] == "01234"
         else:
             assert CONF_ALARM_PIN not in entry.options
+
+
+async def test_options_invalid_ip_can_be_corrected(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, version=2)
+    entry.add_to_hass(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"local_ip": "invalid"}
+    )
+    assert result["errors"] == {"base": "invalid_input"}
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"local_ip": "10.0.0.2"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["local_ip"] == "10.0.0.2"
+
+
+@pytest.mark.parametrize(
+    ("source", "error", "expected"),
+    [
+        ("reconfigure", IcsAuthError(), "invalid_auth"),
+        ("reconfigure", IcsError(), "cannot_connect"),
+        ("reauth", IcsAuthError(), "invalid_auth"),
+        ("reauth", IcsError(), "cannot_connect"),
+    ],
+)
+async def test_entry_flows_recover_after_error(hass, source, error, expected):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
+    entry.add_to_hass(hass)
+    with (
+        patch(
+            "custom_components.klikaanklikuit.config_flow.IcsClient.async_login",
+            AsyncMock(side_effect=[error, None]),
+        ),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload", AsyncMock(return_value=True)
+        ),
+    ):
+        kwargs = {"context": {"source": source, "entry_id": entry.entry_id}}
+        if source == "reauth":
+            kwargs["data"] = DATA
+        flow = await hass.config_entries.flow.async_init(DOMAIN, **kwargs)
+        user_input = {"email": "new@example.com", "password": "new"}
+        if source == "reconfigure":
+            user_input["mac"] = DATA["mac"]
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], user_input)
+        assert result["errors"] == {"base": expected}
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], user_input)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == (
+        "reconfigure_successful" if source == "reconfigure" else "reauth_successful"
+    )
+    assert entry.data["password"] == "new"
+
+
+async def test_reconfigure_invalid_mac_can_be_corrected(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.klikaanklikuit.config_flow.IcsClient.async_login", AsyncMock()),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload", AsyncMock(return_value=True)
+        ),
+    ):
+        flow = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"mac": "bad", "email": DATA["email"]}
+        )
+        assert result["errors"] == {"base": "invalid_input"}
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"mac": DATA["mac"], "email": DATA["email"]}
+        )
+    assert result["reason"] == "reconfigure_successful"
 
 
 async def test_reconfigure_flow_updates_config_in_place(hass):
