@@ -114,6 +114,7 @@
       "p1_power_production": {
         "name": "Power production"
       },
+      "alarm_accessory_summary": { "name": "Accessory summary" },
       "alarm_state": {
         "name": "Alarm state",
         "state": {

@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import IcsConfigEntry
+from .alarm_accessory import ALARM_ACCESSORY_FIELDS, read_accessory_flag
 from .api import IcsDevice, alarm_status_code
 from .const import CONF_SWAP_P1_TARIFFS
 from .coordinator import Ics2000Coordinator
@@ -53,11 +54,16 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     known_device_ids: set[int] = set()
+    summary_device_ids: set[int] = set()
     swap_p1_tariffs = entry.options.get(CONF_SWAP_P1_TARIFFS, False)
 
     @callback
     def add_new_devices() -> None:
         entities: list[SensorEntity] = []
+        alarm = _accessory_parent(coordinator)
+        if alarm is not None and alarm.id not in summary_device_ids:
+            summary_device_ids.add(alarm.id)
+            entities.append(Ics2000AlarmAccessorySummary(coordinator, alarm))
         for device in coordinator.client.devices:
             if device.id in known_device_ids:
                 continue
@@ -82,6 +88,84 @@ async def async_setup_entry(
     add_new_devices()
     async_add_entities([Ics2000ConnectionSensor(coordinator)])
     entry.async_on_unload(coordinator.async_add_device_listener(add_new_devices))
+
+
+def _accessory_parent(coordinator: Ics2000Coordinator) -> IcsDevice | None:
+    # Match the module used as the accessory parent in async_setup_entry.
+    return next((d for d in coordinator.client.devices if classify(d) == CATEGORY_ALARM), None)
+
+
+class Ics2000AlarmAccessorySummary(IcsEntity, SensorEntity):
+    """Show a quick overview that can be added to a dashboard as a native entity."""
+
+    _attr_translation_key = "alarm_accessory_summary"
+
+    def __init__(self, coordinator: Ics2000Coordinator, device: IcsDevice) -> None:
+        super().__init__(
+            coordinator, device, "-alarm-accessory-summary", device_already_registered=True
+        )
+
+    @property
+    def available(self) -> bool:
+        alarm = _accessory_parent(self.coordinator)
+        return alarm is not None and alarm.id == self.device.id and super().available
+
+    def _counts(self) -> dict[str, int]:
+        counts = dict.fromkeys(
+            (
+                "accessories",
+                "online",
+                "offline",
+                "connection_unknown",
+                "connection_not_reported",
+                "low_battery",
+                "battery_unknown",
+            ),
+            0,
+        )
+        statuses = self.coordinator.data or {}
+        for device in self.coordinator.client.devices:
+            fields = ALARM_ACCESSORY_FIELDS.get(device.device_type)
+            if fields is None:
+                continue
+            counts["accessories"] += 1
+            status = statuses.get(device.id, [])
+            if "connected" in fields:
+                connected = read_accessory_flag(device.device_type, status, "connected")
+                counts[
+                    "online"
+                    if connected is True
+                    else "offline"
+                    if connected is False
+                    else "connection_unknown"
+                ] += 1
+            else:
+                counts["connection_not_reported"] += 1
+            battery = read_accessory_flag(device.device_type, status, "battery_low")
+            if battery is True:
+                counts["low_battery"] += 1
+            elif battery is None:
+                counts["battery_unknown"] += 1
+        return counts
+
+    @property
+    def native_value(self) -> str:
+        counts = self._counts()
+        if not counts["accessories"]:
+            return "No accessories"
+        parts = [
+            f"{counts['online']} online",
+            f"{counts['offline']} offline",
+            f"{counts['low_battery']} reported low battery",
+        ]
+        unreported = counts["connection_unknown"] + counts["connection_not_reported"]
+        if unreported:
+            parts.append(f"{unreported} without connection status")
+        return " · ".join(parts)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
+        return self._counts()
 
 
 class Ics2000ConnectionSensor(CoordinatorEntity[Ics2000Coordinator], SensorEntity):

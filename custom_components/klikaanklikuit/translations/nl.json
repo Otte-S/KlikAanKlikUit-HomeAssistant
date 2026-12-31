@@ -114,6 +114,7 @@
       "p1_power_production": {
         "name": "Terugleververmogen"
       },
+      "alarm_accessory_summary": { "name": "Accessoireoverzicht" },
       "alarm_state": {
         "name": "Alarmstatus",
         "state": {

@@ -81,13 +81,15 @@ ARC accessories appear under **Connected devices** on the Alarm Module. On acces
 
 ### Alarm accessory dashboard
 
-Add the [Alarm accessories Markdown card](examples/alarm-accessories-card.yaml) to a dashboard using the card's **Show code editor** option. Change `alarm_entity` in the YAML if your read-only Alarm state sensor has a different entity ID. Put the card below a built-in **Alarm panel** card (if controls are enabled) and the **Alarm state** sensor to mirror the app's layout.
+**Quick overview:** Open the **Alarm Module** device in **Settings → Devices & services → KlikAanKlikUit**. Under **Sensors**, select **Accessory summary** and use **Add to dashboard**. The summary counts reported online, offline, and low-battery statuses. Accessories without a connection reading are counted separately from offline devices.
+
+**Full table:** [Copy the Alarm accessories card YAML](examples/alarm-accessories-card.yaml), then choose **Edit dashboard → Add card → Manual** and paste it. Change `alarm_entity` in the YAML if your read-only Alarm state sensor has a different entity ID. Put the table below a built-in **Alarm panel** card (if controls are enabled) and the **Alarm state** sensor to mirror the app's layout.
 
 The table updates from the devices registered under that Alarm Module. **Armed** is each accessory's own reported status, not the overall alarm mode. Low battery is marked in red; missing and unknown readings show `—`. Offline devices stay listed, but their other readings are hidden. The table itself is read-only.
 
 ### Optional alarm controls
 
-Alarm controls are off by default. To set them up:
+Alarm controls are off by default. You can [add the accessory summary or table to a dashboard](#alarm-accessory-dashboard) without enabling controls. To set up the control panel:
 
 1. Open **Settings → Devices & services → KlikAanKlikUit → Configure**.
 2. Turn on **Enable alarm controls** and choose a **Home Assistant alarm PIN** of 4–8 digits. There is no default PIN.

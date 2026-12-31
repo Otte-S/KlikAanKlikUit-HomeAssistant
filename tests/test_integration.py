@@ -41,7 +41,7 @@ async def test_platforms_types_and_experimental_input_defaults(hass, mock_client
     entry = await setup(hass)
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 30
+    assert len(entities) == 31
     assert hass.states.get("sensor.climate_temperature").state == "21.5"
     assert hass.states.get("sensor.climate_humidity").state == "45.0"
     assert hass.states.get("light.dimmer").attributes["brightness"] == 128
@@ -176,6 +176,63 @@ async def test_alarm_accessory_flags(hass, mock_client, device_id, status, expec
         entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, unique_id)
         assert hass.states.get(entity_id).state == expected_state
     mock_client.async_send.assert_not_called()
+
+
+async def test_alarm_accessory_summary_counts_only_reported_states(hass, mock_client):
+    mock_client.async_get_statuses.return_value.update(
+        {
+            10: [39, 0],  # Remote: low battery, no connection flag.
+            11: [39, 23, 0, 0],  # Offline: the battery flag is not counted.
+            12: [39, 0, 0, 0],  # Missing connection flag for a motion sensor.
+            13: [39, 0, 0, 0, 0, 1, 1],  # Online, battery OK.
+        }
+    )
+    entry = await setup(hass)
+    registry = er.async_get(hass)
+    summary_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, "klikaanklikuit-001122334455-9-alarm-accessory-summary"
+    )
+    summary = registry.async_get(summary_id)
+    alarm_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, "klikaanklikuit-001122334455-9-alarm-state"
+    )
+    assert summary.device_id == registry.async_get(alarm_id).device_id
+    assert summary.disabled_by is None
+    state = hass.states.get(summary_id)
+    assert (
+        state.state == "1 online · 1 offline · 1 reported low battery · 2 without connection status"
+    )
+    assert {
+        key: state.attributes[key]
+        for key in (
+            "accessories",
+            "connection_unknown",
+            "connection_not_reported",
+            "battery_unknown",
+        )
+    } == {
+        "accessories": 4,
+        "connection_unknown": 1,
+        "connection_not_reported": 1,
+        "battery_unknown": 2,
+    }
+
+    mock_client.async_get_statuses.return_value[11] = [39, 23, 0, 1]
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(summary_id).attributes["low_battery"] == 2
+    assert hass.states.get(summary_id).attributes["online"] == 2
+
+    mock_client.async_get_devices.return_value = [
+        device for device in mock_client.devices if device.device_type not in (16, 17, 18, 20)
+    ]
+    entry.runtime_data._last_device_refresh = time.monotonic() - DEVICE_REFRESH_INTERVAL - 1
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(summary_id).state == "No accessories"
+    assert hass.states.get(summary_id).attributes["accessories"] == 0
+
+    mock_client.async_get_statuses.side_effect = IcsError("cloud unavailable")
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(summary_id).state == STATE_UNAVAILABLE
 
 
 @pytest.fixture
