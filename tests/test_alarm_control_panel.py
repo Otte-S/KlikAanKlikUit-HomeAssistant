@@ -237,6 +237,26 @@ async def test_alarm_authentication_failure_is_not_retried(hass, mock_client):
     mock_client.async_send_alarm.assert_awaited_once_with(9, arm=False)
 
 
+async def test_alarm_controls_refuse_commands_when_disabled(hass, mock_client):
+    entry, _ = await setup_panel(hass, mock_client, enabled=False)
+    device = next(device for device in mock_client.devices if device.id == 9)
+    with pytest.raises(ServiceValidationError) as caught:
+        await entry.runtime_data.async_alarm_command(device, arm=False)
+    assert caught.value.translation_key == "alarm_control_disabled"
+    mock_client.async_send_alarm.assert_not_called()
+
+
+async def test_expired_alarm_watch_restores_normal_polling(hass, mock_client):
+    entry, panel = await setup_panel(hass, mock_client)
+    coordinator = entry.runtime_data
+    with patch.object(coordinator, "async_request_refresh", AsyncMock()):
+        await command(hass, panel, "alarm_arm_away")
+    assert coordinator.update_interval == timedelta(seconds=3)
+    coordinator._alarm_watch.until = 0
+    assert coordinator._active_alarm_watch() is None
+    assert coordinator.update_interval == timedelta(seconds=30)
+
+
 async def test_alarm_pin_is_redacted_from_diagnostics(hass, mock_client):
     entry, _ = await setup_panel(hass, mock_client)
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)

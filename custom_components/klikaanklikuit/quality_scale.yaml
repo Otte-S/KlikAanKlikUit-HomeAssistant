@@ -10,8 +10,8 @@ rules:
   common-modules: done
   config-flow: done
   config-flow-test-coverage:
-    status: todo
-    comment: Error recovery tests were expanded; each supported HA environment still misses the other version's schema import branch.
+    status: done
+    comment: Combined line coverage is 100% across the HA 2026.9 and 2026.10 schema compatibility paths.
   dependency-transparency: done
   docs-actions:
     status: exempt
@@ -43,23 +43,17 @@ rules:
   log-when-unavailable: done
   parallel-updates: done
   reauthentication-flow: done
-  test-coverage:
-    status: todo
-    comment: CI enforces over 95% overall line coverage, but individual modules remain below 95%.
+  test-coverage: done
 
   # Gold
   devices: done
   diagnostics: done
   discovery:
     status: todo
-    comment: Setup-only UDP lookup is not an HA discovery flow; a supported discovery method or exemption remains to be established.
+    comment: Setup-only UDP lookup is not an HA discovery flow. The 5.1.2 app identifies ICS-2000 MAC ranges that could support filtered DHCP discovery, pending validation.
   discovery-update-info:
-    status: exempt
-    comment: >
-      The integration has no Home Assistant discovery flow that can report an
-      updated address for an already-configured hub. Its UDP broadcast is only
-      a best-effort local IP lookup during setup after the user configures the
-      entry; it does not discover or update config entries.
+    status: todo
+    comment: Verify DHCP discovery and safe IP updates while preserving manually configured addresses.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done

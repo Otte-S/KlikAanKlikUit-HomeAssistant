@@ -396,6 +396,45 @@ async def test_cloud_json_error_is_not_treated_as_success(aioclient_mock):
             await IcsClient(session, MAC, "e", "p").async_login()
 
 
+async def test_discovery_socket_failure_is_nonfatal():
+    client = IcsClient(MagicMock(), MAC, "e", "p")
+    with patch("custom_components.klikaanklikuit.api.socket.socket", side_effect=OSError):
+        await client.async_discover()
+    assert client.local_ip == ""
+
+
+async def test_alarm_lan_version_timeout_fails_without_sending_alarm():
+    client = IcsClient(MagicMock(), MAC, "e", "p", "10.0.0.2")
+    client._key = KEY
+    client.devices = [IcsDevice(42, "Alarm Module", 240)]
+    with patch("custom_components.klikaanklikuit.api.socket.socket", side_effect=OSError):
+        with pytest.raises(IcsAlarmUnavailable, match="fresh alarm versions"):
+            await client.async_send_alarm(42, arm=False)
+
+
+async def test_alarm_must_be_authenticated_before_request():
+    client = IcsClient(MagicMock(), MAC, "e", "p", "10.0.0.2")
+    client.devices = [IcsDevice(42, "Alarm Module", 240)]
+    with pytest.raises(IcsAlarmUnavailable, match="not authenticated"):
+        await client.async_send_alarm(42, arm=False)
+
+
+async def test_post_submit_auth_failure_is_unconfirmed(aioclient_mock):
+    url = BASE_URL + "/command.php"
+    aioclient_mock.post(url, params={"action": "add"}, json=[123])
+    aioclient_mock.post(url, params={"action": "hex-check"}, status=401)
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        client = IcsClient(session, MAC, "e", "p", "10.0.0.2")
+        client._key = KEY
+        client.devices = [IcsDevice(42, "Alarm Module", 240)]
+        with (
+            patch.object(client, "_async_get_home_versions", AsyncMock(return_value=(1,) * 8)),
+            pytest.raises(IcsAlarmUnconfirmed),
+        ):
+            await client.async_send_alarm(42, arm=False)
+    assert len(aioclient_mock.mock_calls) == 2
+
+
 async def test_successful_local_send_records_route(aioclient_mock):
     async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
         client = IcsClient(session, MAC, "e", "p", "10.0.0.2")

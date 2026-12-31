@@ -187,6 +187,24 @@ async def test_reconfigure_invalid_mac_can_be_corrected(hass):
     assert result["reason"] == "reconfigure_successful"
 
 
+async def test_reconfigure_rejects_a_different_hub(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.klikaanklikuit.config_flow.IcsClient.async_login", AsyncMock()
+    ) as login:
+        flow = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"mac": "aa:bb:cc:dd:ee:ff", "email": DATA["email"]}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+    login.assert_not_awaited()
+    assert entry.data == DATA
+
+
 async def test_reconfigure_flow_updates_config_in_place(hass):
     entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="001122334455", version=2)
     entry.add_to_hass(hass)

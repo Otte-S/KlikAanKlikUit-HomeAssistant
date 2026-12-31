@@ -3,8 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import __version__ as HA_VERSION
+from packaging.version import Version
 
-if TYPE_CHECKING or HA_VERSION >= "2026.10.0":
+if TYPE_CHECKING or Version(HA_VERSION) >= Version("2026.10.0"):
     import probatio as vol
 else:
     import voluptuous as vol

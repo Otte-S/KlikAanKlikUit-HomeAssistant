@@ -162,6 +162,8 @@ Download diagnostics from **Settings > Devices & services > KlikAanKlikUit > Dow
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 .venv/bin/pytest --cov=custom_components.klikaanklikuit --cov-report=term-missing --cov-precision=1 --cov-fail-under=95.1
+.venv/bin/coverage json -o /tmp/klikaanklikuit-coverage.json
+.venv/bin/python tools/check_coverage.py /tmp/klikaanklikuit-coverage.json
 .venv/bin/mypy --strict custom_components/klikaanklikuit tools
 .venv/bin/ruff check custom_components tests tools
 .venv/bin/ruff format --check custom_components tests tools
@@ -171,7 +173,7 @@ The [offline alarm rehearsal](tests/test_alarm_control_mock.py) checks versioned
 
 The app copies eight home-wide version counters from gateway message headers into its control messages. These differ from the per-entity versions in cloud inventory and status calls. Alarm control uses a read-only LAN device-info query to read the counters before each command. Given a binary reply, `python3 tools/inspect_gateway_versions.py reply.bin` decodes those counters without sending anything or inspecting the payload. Light and gong commands use the original sender.
 
-GitHub Actions runs the regression suite with an overall line-coverage gate above 95%, strict typing, Hassfest and HACS validation. The quality checklist still tracks individual modules and config-flow completeness separately. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
+GitHub Actions runs the regression suite with an above-95% line-coverage gate for each integration module, strict typing, Hassfest and HACS validation. Config-flow completeness is tracked separately in the quality checklist. The strict-typing job checks against Home Assistant 2026.10.4. The release and HACS submission procedure is in [PUBLISHING.md](PUBLISHING.md). Release changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributors
 
