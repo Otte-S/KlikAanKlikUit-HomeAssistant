@@ -89,6 +89,17 @@ ARC accessories appear under **Connected devices** on the Alarm Module. On acces
 
 The table updates from the devices registered under that Alarm Module. **Armed** is each accessory's own reported status, not the overall alarm mode. Low battery is marked in red; missing and unknown readings show `—`. Offline devices stay listed, but their other readings are hidden. The table itself is read-only.
 
+### Alarm notifications
+
+The optional [alarm notification blueprint](blueprints/automation/klikaanklikuit/alarm_notifications.yaml) sends companion-app push notifications when the hub reports an **arming error**, and runs both push and SMS actions when it reports **alarm triggered**. It uses the read-only Alarm state sensor and does not require alarm controls to be enabled.
+
+1. Copy the blueprint file to `/config/blueprints/automation/klikaanklikuit/alarm_notifications.yaml` on Home Assistant. The integration's HACS download does not install this blueprint automatically.
+2. In **Settings → Automations & scenes → Blueprints**, reload blueprints if needed and create an automation from **KlikAanKlikUit alarm notifications**. Select the Alarm Module's **Alarm state** sensor.
+3. In the push actions, add a Home Assistant companion-app notification for each recipient, using `{{ alarm_message }}` as the message. Place each recipient in a separate branch of a parallel action so one failed push doesn't prevent the others from being attempted.
+4. Configure an SMS provider or compatible modem separately, then add SMS notification actions for your recipients. Use `{{ alarm_message }}` as their message too. Follow your provider's setup instructions; SMS may have a cost. Save and enable the automation.
+
+No notifications are sent until you configure the actions and enable the automation. Push and SMS are attempted independently, but Home Assistant and the providers cannot guarantee delivery. These are polled cloud snapshots: a brief event can be missed, and a connection recovery may repeat a notification. State codes 5 and 6 are mapped according to the official app but have not been observed live. Test the notification routes with safe test actions; do not rely on this automation as your sole alarm or emergency notification method.
+
 ### Optional alarm controls
 
 Alarm controls are off by default. You can [add the accessory summary or table to a dashboard](#alarm-accessory-dashboard) without enabling controls. To set up the control panel:

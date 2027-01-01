@@ -1,0 +1,62 @@
+blueprint:
+  name: KlikAanKlikUit alarm notifications
+  description: >-
+    Send companion-app push notifications for arming errors. Send both push
+    notifications and SMS when the hub reports that the alarm is triggered.
+    Configure the notification actions and their recipients before enabling the
+    automation. An SMS provider or compatible modem must be set up separately.
+  domain: automation
+  input:
+    alarm_state:
+      name: Alarm Module state sensor
+      description: Select the KlikAanKlikUit Alarm Module's Alarm state sensor.
+      selector:
+        entity:
+          domain: sensor
+          integration: klikaanklikuit
+    push_actions:
+      name: Companion-app notification actions
+      description: >-
+        Add a notification action for each person's Home Assistant companion
+        app. Use {{ alarm_message }} as the message. These actions run for both
+        arming errors and triggered alarms. For independent delivery attempts,
+        place each recipient in a separate branch of a parallel action.
+      selector:
+        action: {}
+    sms_actions:
+      name: SMS notification actions
+      description: >-
+        Add the actions for your configured SMS provider and recipients. Use
+        {{ alarm_message }} as the message. These actions run only when the
+        alarm is triggered.
+      selector:
+        action: {}
+
+triggers:
+  - trigger: state
+    entity_id: !input alarm_state
+    to: arm_error
+    id: arming_error
+  - trigger: state
+    entity_id: !input alarm_state
+    to: alarm_triggered
+    id: alarm_triggered
+
+variables:
+  alarm_message: >-
+    {% if trigger.id == 'arming_error' %}
+      KlikAanKlikUit alarm: arming failed. Check the hub and its sensors.
+    {% else %}
+      KlikAanKlikUit alarm: the hub reports that the alarm has been triggered.
+    {% endif %}
+
+actions:
+  - parallel:
+      - sequence: !input push_actions
+      - if:
+          - condition: trigger
+            id: alarm_triggered
+        then: !input sms_actions
+
+mode: queued
+max: 10
