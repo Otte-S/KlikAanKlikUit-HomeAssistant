@@ -6,10 +6,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.redact import async_redact_data
 
 from . import IcsConfigEntry
-from .const import CONF_ALARM_PIN, CONF_DISCOVERED_IP
+from .const import CONF_ALARM_PIN, CONF_ALARM_PIN_HASH, CONF_DISCOVERED_IP
 from .device_classifier import classify
 
-TO_REDACT = {"password", "email", "mac", "local_ip", "name", CONF_ALARM_PIN, CONF_DISCOVERED_IP}
+TO_REDACT = {
+    "password",
+    "email",
+    "mac",
+    "local_ip",
+    "name",
+    CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
+    CONF_DISCOVERED_IP,
+}
 
 
 async def async_get_config_entry_diagnostics(

@@ -21,7 +21,12 @@ from custom_components.klikaanklikuit.api import (
     IcsAuthError,
     IcsError,
 )
-from custom_components.klikaanklikuit.const import CONF_ALARM_PIN, CONF_ENABLE_ALARM_CONTROL, DOMAIN
+from custom_components.klikaanklikuit.const import (
+    CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
+    CONF_ENABLE_ALARM_CONTROL,
+    DOMAIN,
+)
 from custom_components.klikaanklikuit.diagnostics import async_get_config_entry_diagnostics
 
 PLATFORM = "alarm_control_panel"
@@ -69,6 +74,30 @@ async def test_alarm_panel_checks_pin_for_both_actions(hass, mock_client, servic
     _, panel = await setup_panel(hass, mock_client)
     with pytest.raises(ServiceValidationError):
         await command(hass, panel, service, pin)
+    mock_client.async_send_alarm.assert_not_called()
+
+
+async def test_disabling_controls_during_pin_verification_blocks_command(hass, mock_client):
+    entry, panel = await setup_panel(hass, mock_client)
+    started = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def verify_later(*args):
+        started.set()
+        await finish.wait()
+        return True
+
+    with (
+        patch.object(hass, "async_add_executor_job", side_effect=verify_later),
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        task = hass.async_create_task(command(hass, panel, "alarm_disarm"))
+        await started.wait()
+        hass.config_entries.async_update_entry(entry, options={CONF_ENABLE_ALARM_CONTROL: False})
+        finish.set()
+        with pytest.raises(ServiceValidationError):
+            await task
+        await hass.async_block_till_done()
     mock_client.async_send_alarm.assert_not_called()
 
 
@@ -260,4 +289,5 @@ async def test_expired_alarm_watch_restores_normal_polling(hass, mock_client):
 async def test_alarm_pin_is_redacted_from_diagnostics(hass, mock_client):
     entry, _ = await setup_panel(hass, mock_client)
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
-    assert diagnostics["entry_options"][CONF_ALARM_PIN] == "**REDACTED**"
+    assert CONF_ALARM_PIN not in diagnostics["entry_options"]
+    assert diagnostics["entry_options"][CONF_ALARM_PIN_HASH] == "**REDACTED**"

@@ -486,7 +486,7 @@ async def test_migration_preserves_entity_ids_and_scopes_devices_to_hub(hass):
     assert migrated.entity_id == "light.custom_lamp"
     assert migrated.unique_id == "klikaanklikuit-001122334455-42"
     assert devices.async_get(device.id).identifiers == {(DOMAIN, "001122334455-42")}
-    assert entry.version == 2
+    assert entry.version == 3
 
 
 async def test_setup_connection_error_retries(hass, mock_client):

@@ -16,6 +16,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .alarm_pin import valid_pin_verifier
 from .api import (
     IcsAlarmRejected,
     IcsAlarmUnavailable,
@@ -26,7 +27,7 @@ from .api import (
     alarm_status_code,
 )
 from .const import (
-    CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
     CONF_ENABLE_ALARM_CONTROL,
     CONF_SCAN_INTERVAL,
     CONF_SLEEP,
@@ -35,7 +36,6 @@ from .const import (
     DEFAULT_SLEEP,
     DEFAULT_TRIES,
     DOMAIN,
-    valid_alarm_pin,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,9 +72,11 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list[object]]]):
         self._last_device_refresh = time.monotonic()
         self._last_full_poll = float("-inf")
         self._device_listeners: set[Callable[[], None]] = set()
-        pin = entry.options.get(CONF_ALARM_PIN)
-        self.alarm_pin = (
-            pin if entry.options.get(CONF_ENABLE_ALARM_CONTROL) and valid_alarm_pin(pin) else None
+        verifier = entry.options.get(CONF_ALARM_PIN_HASH)
+        self.alarm_pin_verifier = (
+            verifier
+            if entry.options.get(CONF_ENABLE_ALARM_CONTROL) and valid_pin_verifier(verifier)
+            else None
         )
         self._alarm_command_lock = asyncio.Lock()
         self._alarm_watch: _AlarmWatch | None = None
@@ -164,7 +166,7 @@ class Ics2000Coordinator(DataUpdateCoordinator[dict[int, list[object]]]):
 
     async def async_alarm_command(self, device: IcsDevice, *, arm: bool) -> None:
         """Submit an opted-in alarm request and observe the resulting hub state."""
-        if self.alarm_pin is None:
+        if self.alarm_pin_verifier is None:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="alarm_control_disabled"
             )

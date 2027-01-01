@@ -16,9 +16,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
+from .alarm_pin import hash_alarm_pin, valid_pin_verifier
 from .api import IcsAuthError, IcsClient, IcsError, normalize_ip, normalize_mac
 from .const import (
     CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
     CONF_DISCOVERED_IP,
     CONF_ENABLE_ALARM_CONTROL,
     CONF_LOCAL_IP,
@@ -50,7 +52,7 @@ def _is_ics2000_mac(mac: str) -> bool:
 
 
 class Ics2000ConfigFlow(ConfigFlow, domain=DOMAIN):
-    VERSION = 2
+    VERSION = 3
     _discovery_mac: str | None = None
     _discovery_ip: str | None = None
 
@@ -197,14 +199,23 @@ class Ics2000OptionsFlow(OptionsFlow):
                 user_input[CONF_LOCAL_IP] = normalize_ip(user_input.get(CONF_LOCAL_IP, ""))
             except ValueError:
                 errors["base"] = "invalid_input"
+            pin = user_input.pop(CONF_ALARM_PIN, None)
             if user_input.get(CONF_ENABLE_ALARM_CONTROL):
-                pin = user_input.get(CONF_ALARM_PIN) or options.get(CONF_ALARM_PIN)
-                if valid_alarm_pin(pin):
-                    user_input[CONF_ALARM_PIN] = pin
-                else:
+                verifier = options.get(CONF_ALARM_PIN_HASH)
+                legacy_pin = options.get(CONF_ALARM_PIN)
+                if pin:
+                    if not valid_alarm_pin(pin):
+                        errors[CONF_ALARM_PIN] = "invalid_alarm_pin"
+                elif not valid_pin_verifier(verifier) and not valid_alarm_pin(legacy_pin):
                     errors[CONF_ALARM_PIN] = "invalid_alarm_pin"
-            else:
-                user_input.pop(CONF_ALARM_PIN, None)
+                if not errors:
+                    if pin:
+                        verifier = await self.hass.async_add_executor_job(hash_alarm_pin, pin)
+                    elif not valid_pin_verifier(verifier) and valid_alarm_pin(legacy_pin):
+                        verifier = await self.hass.async_add_executor_job(
+                            hash_alarm_pin, legacy_pin
+                        )
+                    user_input[CONF_ALARM_PIN_HASH] = verifier
             if not errors:
                 return self.async_create_entry(title="", data=user_input)
         schema = vol.Schema(

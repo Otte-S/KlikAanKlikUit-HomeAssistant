@@ -10,8 +10,19 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .alarm_pin import hash_alarm_pin, valid_pin_verifier
 from .api import IcsAuthError, IcsClient, IcsError, normalize_mac
-from .const import CONF_DISCOVERED_IP, CONF_LOCAL_IP, DOMAIN, MANUFACTURER, MODEL_HUB
+from .const import (
+    CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
+    CONF_DISCOVERED_IP,
+    CONF_ENABLE_ALARM_CONTROL,
+    CONF_LOCAL_IP,
+    DOMAIN,
+    MANUFACTURER,
+    MODEL_HUB,
+    valid_alarm_pin,
+)
 from .coordinator import Ics2000Coordinator
 from .device_classifier import (
     ALARM_ACCESSORY_MODEL_NAMES,
@@ -132,7 +143,7 @@ async def async_remove_config_entry_device(
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if entry.version > 2:
+    if entry.version > 3:
         return False
     if entry.version == 1:
         mac = normalize_mac(entry.data[CONF_MAC])
@@ -155,5 +166,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             }
             if identifiers != device.identifiers:
                 device_registry.async_update_device(device.id, new_identifiers=identifiers)
-        hass.config_entries.async_update_entry(entry, version=2, unique_id=mac)
+        hass.config_entries.async_update_entry(entry, unique_id=mac)
+    if entry.version < 3:
+        options = dict(entry.options)
+        pin = options.pop(CONF_ALARM_PIN, None)
+        if options.get(CONF_ENABLE_ALARM_CONTROL) and not valid_pin_verifier(
+            options.get(CONF_ALARM_PIN_HASH)
+        ):
+            if valid_alarm_pin(pin):
+                options[CONF_ALARM_PIN_HASH] = await hass.async_add_executor_job(
+                    hash_alarm_pin, pin
+                )
+            else:
+                # Preserve fail-closed behavior; the user must choose a new PIN.
+                options.pop(CONF_ALARM_PIN_HASH, None)
+        if not options.get(CONF_ENABLE_ALARM_CONTROL):
+            options.pop(CONF_ALARM_PIN_HASH, None)
+        hass.config_entries.async_update_entry(entry, version=3, options=options)
     return True

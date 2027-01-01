@@ -5,8 +5,14 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.klikaanklikuit.alarm_pin import verify_alarm_pin
 from custom_components.klikaanklikuit.api import IcsAuthError, IcsError
-from custom_components.klikaanklikuit.const import CONF_ALARM_PIN, CONF_ENABLE_ALARM_CONTROL, DOMAIN
+from custom_components.klikaanklikuit.const import (
+    CONF_ALARM_PIN,
+    CONF_ALARM_PIN_HASH,
+    CONF_ENABLE_ALARM_CONTROL,
+    DOMAIN,
+)
 
 DATA = {"mac": "00:11:22:33:44:55", "email": "e@example.com", "password": "secret", "local_ip": ""}
 
@@ -93,7 +99,10 @@ async def test_enabling_alarm_control_requires_a_valid_pin(hass, pin):
         flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: "1234"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options[CONF_ALARM_PIN] == "1234"
+    assert CONF_ALARM_PIN not in entry.options
+    assert await hass.async_add_executor_job(
+        verify_alarm_pin, "1234", entry.options[CONF_ALARM_PIN_HASH]
+    )
 
 
 async def test_alarm_options_keep_pin_when_enabled_and_clear_it_when_disabled(hass):
@@ -106,10 +115,50 @@ async def test_alarm_options_keep_pin_when_enabled_and_clear_it_when_disabled(ha
         )
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert entry.options[CONF_ENABLE_ALARM_CONTROL] is enabled
+        assert CONF_ALARM_PIN not in entry.options
         if enabled:
-            assert entry.options[CONF_ALARM_PIN] == "01234"
+            assert await hass.async_add_executor_job(
+                verify_alarm_pin, "01234", entry.options[CONF_ALARM_PIN_HASH]
+            )
         else:
-            assert CONF_ALARM_PIN not in entry.options
+            assert CONF_ALARM_PIN_HASH not in entry.options
+
+
+async def test_changing_alarm_pin_replaces_verifier(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, version=3)
+    entry.add_to_hass(hass)
+    for pin in ("01234", "56789"):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: pin}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_ALARM_PIN not in entry.options
+    assert await hass.async_add_executor_job(
+        verify_alarm_pin, "56789", entry.options[CONF_ALARM_PIN_HASH]
+    )
+    assert not await hass.async_add_executor_job(
+        verify_alarm_pin, "01234", entry.options[CONF_ALARM_PIN_HASH]
+    )
+
+
+async def test_options_migrates_legacy_pin_before_entry_is_loaded(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=DATA,
+        version=2,
+        options={CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: "01234"},
+    )
+    entry.add_to_hass(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_ENABLE_ALARM_CONTROL: True, CONF_ALARM_PIN: ""}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_ALARM_PIN not in entry.options
+    assert await hass.async_add_executor_job(
+        verify_alarm_pin, "01234", entry.options[CONF_ALARM_PIN_HASH]
+    )
 
 
 async def test_options_invalid_ip_can_be_corrected(hass):

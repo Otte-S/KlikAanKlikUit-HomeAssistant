@@ -9,7 +9,8 @@ CONF_LOCAL_IP = "local_ip"
 CONF_DISCOVERED_IP = "discovered_ip"
 CONF_SWAP_P1_TARIFFS = "swap_p1_tariffs"
 CONF_ENABLE_ALARM_CONTROL = "enable_alarm_control"
-CONF_ALARM_PIN = "alarm_control_pin"
+CONF_ALARM_PIN = "alarm_control_pin"  # Legacy plaintext option and form input only.
+CONF_ALARM_PIN_HASH = "alarm_control_pin_hash"
 
 DEFAULT_TRIES = 1
 DEFAULT_SLEEP = 3

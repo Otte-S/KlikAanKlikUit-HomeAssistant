@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from hmac import compare_digest
-
 from homeassistant.components import persistent_notification
 from homeassistant.components.alarm_control_panel import AlarmControlPanelEntity
 from homeassistant.components.alarm_control_panel.const import (
@@ -16,8 +14,9 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import IcsConfigEntry
+from .alarm_pin import verify_alarm_pin
 from .api import IcsDevice, alarm_status_code
-from .const import DOMAIN, valid_alarm_pin
+from .const import CONF_ALARM_PIN_HASH, CONF_ENABLE_ALARM_CONTROL, DOMAIN
 from .coordinator import Ics2000Coordinator
 from .device_classifier import CATEGORY_ALARM, classify
 from .entity import IcsEntity
@@ -37,7 +36,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: IcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    if coordinator.alarm_pin is None:
+    if coordinator.alarm_pin_verifier is None:
         return
     known_device_ids: set[int] = set()
 
@@ -100,17 +99,24 @@ class Ics2000AlarmControlPanel(IcsEntity, AlarmControlPanelEntity):
             self._arming_error_seen = False
         super()._handle_coordinator_update()
 
-    def _check_pin(self, code: str | None) -> None:
-        pin = self.coordinator.alarm_pin
-        if pin is None or not valid_alarm_pin(code) or not compare_digest(code, pin):
+    async def _async_check_pin(self, code: str | None) -> None:
+        verifier = self.coordinator.alarm_pin_verifier
+        valid = await self.hass.async_add_executor_job(verify_alarm_pin, code, verifier)
+        entry = self.hass.config_entries.async_get_entry(self.coordinator.hub_identifier[1])
+        if (
+            not valid
+            or entry is None
+            or not entry.options.get(CONF_ENABLE_ALARM_CONTROL)
+            or entry.options.get(CONF_ALARM_PIN_HASH) != verifier
+        ):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="invalid_alarm_pin"
             )
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
-        self._check_pin(code)
+        await self._async_check_pin(code)
         await self.coordinator.async_alarm_command(self.device, arm=True)
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
-        self._check_pin(code)
+        await self._async_check_pin(code)
         await self.coordinator.async_alarm_command(self.device, arm=False)

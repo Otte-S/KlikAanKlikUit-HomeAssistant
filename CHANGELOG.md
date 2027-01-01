@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Migrate the Home Assistant alarm PIN from plaintext to a salted password verifier. Existing backups may still contain the former plaintext PIN; older integration versions cannot read the upgraded configuration entry.
 - Stop exposing type 3 actuators and type 12 remotes as controllable lights. Existing light entities for these types may become unavailable.
 
 - Add P1 meter tariff counters and live power as sensor entities.

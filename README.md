@@ -110,7 +110,9 @@ Alarm controls are off by default. You can [add the accessory summary or table t
 
 This is a PIN you choose for HA, not your KlikAanKlikUit password or an app PIN. It is stored with the HA integration options and never sent to the hub. Keep your HA configuration and backups protected.
 
-To **change or reset** the PIN, enter a new one in **Configure**. Leave the field blank to keep it. Turning off alarm controls clears the PIN and leaves the read-only alarm sensors in place. Keep the official app available as a fallback.
+To **change or reset** the PIN, enter a new one in **Configure**. Leave the field blank to keep it. Turning off alarm controls clears the PIN verifier and leaves the read-only alarm sensors in place. Keep the official app available as a fallback.
+
+The integration stores a randomly salted PIN verifier rather than the plaintext PIN. Existing plaintext PINs are migrated automatically when the integration updates; existing PINs continue to work. A short numeric PIN can still be guessed offline if its verifier is stolen, and the PIN protects Home Assistant controls, not access through the official app or compromised hub credentials. Existing backups may still contain the former plaintext PIN; secure or remove them according to your backup policy. Avoid embedding the PIN in automations, scripts or logs. Older versions of this integration cannot read the upgraded configuration entry, so rolling back may require restoring an older backup or reconfiguring the integration.
 
 Alarm commands require both LAN access to the hub and a cloud connection. HA reads fresh versions locally, sends one cloud request, and checks for a gateway acknowledgement. It speeds up polling of the alarm temporarily after a command without speeding up P1 and other device polling. The panel shows **Arming** during sensor checks and walkout, and reports **Armed Away** or **Disarmed** only when the hub reports that state. If a command is pending, rejected, or its outcome is unknown, check the app. HA does not automatically resend alarm commands. There are no siren controls or alternate arming modes.
 
