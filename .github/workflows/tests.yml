@@ -27,7 +27,21 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      - run: pip install pytest-homeassistant-custom-component==${{ matrix.harness }} ruff==0.17.2
-      - run: ruff check custom_components tests
-      - run: ruff format --check custom_components tests
-      - run: pytest
+      - run: pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov==7.1.0 ruff==0.17.2
+      - run: ruff check custom_components tests tools
+      - run: ruff format --check custom_components tests tools
+      - run: pytest --cov=custom_components.klikaanklikuit --cov-report=term-missing --cov-precision=1 --cov-fail-under=95.1
+      - run: coverage json -o /tmp/klikaanklikuit-coverage.json
+      - run: python tools/check_coverage.py /tmp/klikaanklikuit-coverage.json
+
+  strict-typing:
+    name: Strict typing (Home Assistant 2026.10.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements-test.txt
+      - run: mypy --strict custom_components/klikaanklikuit tools

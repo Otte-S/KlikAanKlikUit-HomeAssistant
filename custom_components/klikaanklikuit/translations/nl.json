@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "KlikAanKlikUit-hub verbinden",
@@ -8,6 +9,14 @@
           "email": "E-mailadres van je account",
           "password": "Wachtwoord van je account",
           "local_ip": "IPv4-adres van de hub (optioneel)"
+        }
+      },
+      "reconfigure": {
+        "title": "KlikAanKlikUit-hub opnieuw configureren",
+        "data": {
+          "mac": "MAC-adres van de hub",
+          "email": "E-mailadres van je account",
+          "password": "Nieuw accountwachtwoord (optioneel)"
         }
       },
       "reauth_confirm": {
@@ -25,6 +34,9 @@
     },
     "abort": {
       "already_configured": "Deze hub is al geconfigureerd.",
+      "not_supported": "Het gevonden apparaat is geen ondersteunde ICS-2000-hub.",
+      "wrong_device": "Het ingevoerde MAC-adres hoort bij een andere hub.",
+      "reconfigure_successful": "KlikAanKlikUit-hub opnieuw geconfigureerd.",
       "reauth_successful": "Inloggegevens bijgewerkt."
     }
   },
@@ -35,21 +47,95 @@
           "tries": "Verzendingen per commando",
           "sleep": "Seconden tussen verzendingen",
           "scan_interval": "Cloudstatus ophalen om de hoeveel seconden (minimaal 5)",
-          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)"
+          "local_ip": "IPv4-adres van de hub (leeg voor automatisch zoeken)",
+          "swap_p1_tariffs": "Hoog en laag P1-tarief omwisselen",
+          "enable_alarm_control": "Alarmbediening inschakelen",
+          "alarm_control_pin": "Alarmpincode voor Home Assistant"
+        },
+        "data_description": {
+          "swap_p1_tariffs": "Schakel dit in als je meter het hoge en lage tarief andersom rapporteert dan de app. Dit wisselt de energietellers voor verbruik en teruglevering om, maar verandert het actuele vermogen niet.",
+          "enable_alarm_control": "Laat Home Assistant het alarm in- en uitschakelen. Hiervoor zijn lokale toegang tot de hub en een cloudverbinding nodig.",
+          "alarm_control_pin": "Stel een lokale pincode van 4–8 cijfers in voor beide acties. Laat dit veld leeg om de huidige pincode te behouden."
         }
       }
     },
     "error": {
-      "invalid_input": "Vul een geldig IPv4-adres in of laat het veld leeg."
+      "invalid_input": "Vul een geldig IPv4-adres in of laat het veld leeg.",
+      "invalid_alarm_pin": "Vul een pincode van 4–8 cijfers in om alarmbediening in te schakelen."
     }
   },
+  "exceptions": {
+    "command_failed": { "message": "Het commando kon niet naar de ICS-2000 worden verzonden." },
+    "alarm_control_disabled": { "message": "Alarmbediening is uitgeschakeld." },
+    "invalid_alarm_pin": { "message": "De alarmpincode voor Home Assistant ontbreekt of is onjuist." },
+    "alarm_lan_required": { "message": "Het alarmcommando kon niet worden voorbereid. Controleer de lokale verbinding met de hub of gebruik de KlikAanKlikUit-app." },
+    "alarm_command_busy": { "message": "Er loopt al een alarmcommando. Gebruik de KlikAanKlikUit-app als je direct moet annuleren." },
+    "alarm_not_disarmed": { "message": "De hub bevestigde niet dat het alarm uitgeschakeld is. Controleer de app voordat je het inschakelt." },
+    "alarm_command_rejected": { "message": "De hub heeft het alarmcommando geweigerd. Controleer de status in de KlikAanKlikUit-app." },
+    "alarm_command_unconfirmed": { "message": "De uitkomst van het alarmcommando is onbekend. Controleer de KlikAanKlikUit-app; Home Assistant heeft het commando niet opnieuw verstuurd." }
+  },
   "entity": {
+    "alarm_control_panel": {
+      "alarm_control": {
+        "name": "Alarmbediening",
+        "state_attributes": {
+          "arming_error": { "name": "Fout bij inschakelen" },
+          "state_code": { "name": "Alarmstatuscode" }
+        }
+      }
+    },
+    "binary_sensor": {
+      "alarm_accessory_armed": { "name": "Ingeschakeld" },
+      "alarm_accessory_battery_low": { "name": "Batterij bijna leeg" },
+      "alarm_accessory_connected": { "name": "Verbinding" },
+      "alarm_accessory_contact_open": { "name": "Contact" },
+      "alarm_accessory_motion": { "name": "Beweging" },
+      "alarm_accessory_tamper": { "name": "Sabotage" }
+    },
     "sensor": {
       "temperature": {
         "name": "Temperatuur"
       },
       "humidity": {
         "name": "Luchtvochtigheid"
+      },
+      "p1_energy_consumed_high_tariff": {
+        "name": "Energieverbruik (hoog tarief)"
+      },
+      "p1_energy_consumed_low_tariff": {
+        "name": "Energieverbruik (laag tarief)"
+      },
+      "p1_energy_produced_high_tariff": {
+        "name": "Teruggeleverde energie (hoog tarief)"
+      },
+      "p1_energy_produced_low_tariff": {
+        "name": "Teruggeleverde energie (laag tarief)"
+      },
+      "p1_power_consumption": {
+        "name": "Vermogensverbruik"
+      },
+      "p1_power_production": {
+        "name": "Terugleververmogen"
+      },
+      "alarm_accessory_summary": { "name": "Accessoireoverzicht" },
+      "alarm_state": {
+        "name": "Alarmstatus",
+        "state": {
+          "disarmed": "Uitgeschakeld",
+          "arming_sensor_check": "Sensoren controleren",
+          "walkout_time": "Uitlooptijd",
+          "armed": "Ingeschakeld",
+          "arm_error": "Fout bij inschakelen",
+          "alarm_triggered": "Alarm afgegaan",
+          "unknown": "Onbekend"
+        }
+      },
+      "command_route": {
+        "name": "Commandoverbinding",
+        "state": {
+          "local_udp_preferred": "Lokale UDP heeft voorkeur",
+          "cloud_only": "Alleen cloud"
+        }
       }
     }
   }

@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Connect KlikAanKlikUit hub",
@@ -8,6 +9,14 @@
           "email": "Account email",
           "password": "Account password",
           "local_ip": "Hub IPv4 address (optional)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure KlikAanKlikUit hub",
+        "data": {
+          "mac": "Hub MAC address",
+          "email": "Account email",
+          "password": "New account password (optional)"
         }
       },
       "reauth_confirm": {
@@ -25,6 +34,9 @@
     },
     "abort": {
       "already_configured": "This hub is already configured.",
+      "not_supported": "The discovered device is not a supported ICS-2000 hub.",
+      "wrong_device": "The entered MAC address belongs to a different hub.",
+      "reconfigure_successful": "KlikAanKlikUit hub reconfigured.",
       "reauth_successful": "Credentials updated."
     }
   },
@@ -35,21 +47,95 @@
           "tries": "Transmissions per command",
           "sleep": "Seconds between transmissions",
           "scan_interval": "Cloud status interval (seconds, at least 5)",
-          "local_ip": "Hub IPv4 address (empty for automatic discovery)"
+          "local_ip": "Hub IPv4 address (empty for automatic discovery)",
+          "swap_p1_tariffs": "Swap P1 high and low tariffs",
+          "enable_alarm_control": "Enable alarm controls",
+          "alarm_control_pin": "Home Assistant alarm PIN"
+        },
+        "data_description": {
+          "swap_p1_tariffs": "Enable if your meter reports the high and low tariffs opposite to the app. This swaps both consumption and production energy counters, but not live power.",
+          "enable_alarm_control": "Allow Home Assistant to arm and disarm the hub. This requires local access to the hub and a cloud connection.",
+          "alarm_control_pin": "Set a local PIN of 4–8 digits for both actions. Leave blank to keep the current PIN."
         }
       }
     },
     "error": {
-      "invalid_input": "Enter a valid IPv4 address, or leave it empty."
+      "invalid_input": "Enter a valid IPv4 address, or leave it empty.",
+      "invalid_alarm_pin": "Enter a PIN of 4–8 digits to enable alarm controls."
     }
   },
+  "exceptions": {
+    "command_failed": { "message": "Could not send the command to the ICS-2000." },
+    "alarm_control_disabled": { "message": "Alarm controls are disabled." },
+    "invalid_alarm_pin": { "message": "The Home Assistant alarm PIN is missing or incorrect." },
+    "alarm_lan_required": { "message": "Could not prepare the alarm request. Check the hub's local network connection or use the KlikAanKlikUit app." },
+    "alarm_command_busy": { "message": "An alarm request is already in progress. Use the KlikAanKlikUit app if you need to cancel immediately." },
+    "alarm_not_disarmed": { "message": "The hub did not confirm that the alarm is disarmed. Check the app before arming." },
+    "alarm_command_rejected": { "message": "The gateway rejected the alarm request. Check the state in the KlikAanKlikUit app." },
+    "alarm_command_unconfirmed": { "message": "The alarm request outcome is unknown. Check the KlikAanKlikUit app; Home Assistant did not resend it." }
+  },
   "entity": {
+    "alarm_control_panel": {
+      "alarm_control": {
+        "name": "Alarm control",
+        "state_attributes": {
+          "arming_error": { "name": "Arming error" },
+          "state_code": { "name": "Alarm state code" }
+        }
+      }
+    },
+    "binary_sensor": {
+      "alarm_accessory_armed": { "name": "Armed" },
+      "alarm_accessory_battery_low": { "name": "Low battery" },
+      "alarm_accessory_connected": { "name": "Connectivity" },
+      "alarm_accessory_contact_open": { "name": "Contact" },
+      "alarm_accessory_motion": { "name": "Motion" },
+      "alarm_accessory_tamper": { "name": "Tamper" }
+    },
     "sensor": {
       "temperature": {
         "name": "Temperature"
       },
       "humidity": {
         "name": "Humidity"
+      },
+      "p1_energy_consumed_high_tariff": {
+        "name": "Energy consumed (high tariff)"
+      },
+      "p1_energy_consumed_low_tariff": {
+        "name": "Energy consumed (low tariff)"
+      },
+      "p1_energy_produced_high_tariff": {
+        "name": "Energy produced (high tariff)"
+      },
+      "p1_energy_produced_low_tariff": {
+        "name": "Energy produced (low tariff)"
+      },
+      "p1_power_consumption": {
+        "name": "Power consumption"
+      },
+      "p1_power_production": {
+        "name": "Power production"
+      },
+      "alarm_accessory_summary": { "name": "Accessory summary" },
+      "alarm_state": {
+        "name": "Alarm state",
+        "state": {
+          "disarmed": "Disarmed",
+          "arming_sensor_check": "Checking sensors",
+          "walkout_time": "Exit delay",
+          "armed": "Armed",
+          "arm_error": "Arming error",
+          "alarm_triggered": "Alarm triggered",
+          "unknown": "Unknown"
+        }
+      },
+      "command_route": {
+        "name": "Command route",
+        "state": {
+          "local_udp_preferred": "Local UDP preferred",
+          "cloud_only": "Cloud only"
+        }
       }
     }
   }

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Migrate the Home Assistant alarm PIN from plaintext to a salted password verifier. Existing backups may still contain the former plaintext PIN; older integration versions cannot read the upgraded configuration entry.
+- Stop exposing type 3 actuators and type 12 remotes as controllable lights. Existing light entities for these types may become unavailable.
+
+- Add P1 meter tariff counters and live power as sensor entities.
+- Read P1 meters using the dedicated cloud status request to avoid stale live power readings.
+- Match the official app's P1 tariff mapping by default, with an option to swap the high and low counters for meters that report them in reverse.
+- Include P1 and Alarm modules that omit the standard device info block.
+- Correct read-only alarm states using the official app: code 5 is an arming error and code 6 is an activated alarm.
+- Add read-only ARC accessory entities for contact, motion, low battery, connectivity, and tamper where supported. Accessories remain attached to the Alarm Module.
+- Add an opt-in, PIN-protected Alarm Module control panel for Arm Away and Disarm, with tracked gateway acknowledgements and observed-state polling.
+
 ## 3.0.1
 
 - Update the installation instructions for the HACS catalog.
